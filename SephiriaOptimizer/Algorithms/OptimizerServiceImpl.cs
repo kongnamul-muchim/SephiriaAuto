@@ -54,7 +54,7 @@ public class OptimizerService : IOptimizerService
     }
     
     /// <summary>
-    /// 완전 최적화 (제한적 백트래킹)
+    /// 완전 최적화 (백트래킹 + 가지치기)
     /// </summary>
     private async Task<OptimizationResult> RunFullOptimization(
         InventoryState initialState,
@@ -64,17 +64,10 @@ public class OptimizerService : IOptimizerService
         CancellationToken cancellationToken
     )
     {
-        progress?.Report("완전 최적화 시작 (제한적 탐색)...");
+        progress?.Report("완전 최적화 시작 (백트래킹 + 가지치기)...");
         
-        // TODO: 백트래킹 + 가지치기 구현
-        // 현재는 유전 알고리즘을 더 오래 실행하는 것으로 대체
-        
-        var ga = new GeneticAlgorithmOptimizer(_scoreCalculator)
-        {
-            // 파라미터 조정 (더 많은 탐색)
-        };
-        
-        var result = await ga.RunAsync(initialState, artifacts, slabs, progress, cancellationToken);
+        var bt = new BacktrackingOptimizer(_scoreCalculator);
+        var result = await bt.RunAsync(initialState, artifacts, slabs, progress, cancellationToken);
         
         progress?.Report($"완료! 최고점: {result.BestScore:F2}, 시간: {result.ElapsedTime.TotalSeconds:F1}초");
         
