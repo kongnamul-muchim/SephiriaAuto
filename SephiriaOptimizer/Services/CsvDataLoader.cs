@@ -109,13 +109,14 @@ public class CsvDataLoader : IDataLoader
     }
     
     /// <summary>
-    /// CSV 줄을 파싱 (콤마 구분, 따옴표 처리 지원)
+    /// CSV 줄을 파싱 (콤마 구분, 따옴표 처리 지원, 괄호 내 콤마 무시)
     /// </summary>
     private static List<string> ParseCsvLine(string line)
     {
         var parts = new List<string>();
         var current = "";
         var inQuotes = false;
+        var inParens = false;  // 괄호 안인지 추적
         
         for (int i = 0; i < line.Length; i++)
         {
@@ -124,8 +125,19 @@ public class CsvDataLoader : IDataLoader
             if (c == '"')
             {
                 inQuotes = !inQuotes;
+                current += c;
             }
-            else if (c == ',' && !inQuotes)
+            else if (c == '(')
+            {
+                inParens = true;
+                current += c;
+            }
+            else if (c == ')')
+            {
+                inParens = false;
+                current += c;
+            }
+            else if (c == ',' && !inQuotes && !inParens)
             {
                 parts.Add(current);
                 current = "";
