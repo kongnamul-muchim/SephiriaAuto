@@ -8,11 +8,11 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         
         <!-- 검색 입력 영역 -->
-        <Grid Grid.Row="0" Margin="0,0,0,5">
+        <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -20,7 +20,6 @@
             
             <TextBox x:Name="SearchTextBox"
                      Grid.Column="0"
-                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                      FontSize="14"
                      Padding="8,4"
                      KeyDown="SearchTextBox_KeyDown"/>
@@ -33,27 +32,12 @@
                     Click="AddButton_Click"/>
         </Grid>
         
-        <!-- 자동완성 드롭다운 -->
-        <Border Grid.Row="1"
-                BorderBrush="#CCCCCC"
-                BorderThickness="1"
-                Background="White"
-                Visibility="{Binding SuggestionsVisibility}"
-                MaxHeight="200">
-            <ListBox x:Name="SuggestionsListBox"
-                     ItemsSource="{Binding Suggestions}"
-                     SelectedItem="{Binding SelectedSuggestion, Mode=TwoWay}"
-                     SelectionMode="Single"
-                     KeyDown="SuggestionsListBox_KeyDown"
-                     MouseDoubleClick="SuggestionsListBox_MouseDoubleClick">
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding DisplayText}" 
-                                   FontSize="13" 
-                                   Padding="4,2"/>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-        </Border>
+        <!-- 자동완성 목록 -->
+        <ListBox x:Name="SuggestionsListBox"
+                 Grid.Row="1"
+                 MaxHeight="150"
+                 Visibility="Collapsed"
+                 SelectionMode="Single"
+                 MouseDoubleClick="SuggestionsListBox_MouseDoubleClick"/>
     </Grid>
 </UserControl>

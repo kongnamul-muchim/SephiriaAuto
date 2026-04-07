@@ -28,6 +28,7 @@ public class ParallelGeneticAlgorithmOptimizer : GeneticAlgorithmOptimizerBase
         List<InventoryState> population,
         IReadOnlyList<Artifact> artifacts,
         IReadOnlyList<Slab> slabs,
+        List<int> priorityArtifactIds,
         ref int evaluatedCount,
         CancellationToken cancellationToken
     )
@@ -91,7 +92,7 @@ public class ParallelGeneticAlgorithmOptimizer : GeneticAlgorithmOptimizerBase
                 
                 if (Random.NextDouble() < CrossoverRate)
                 {
-                    child = Crossover(parent1, parent2);
+                    child = Crossover(parent1, parent2, artifacts, slabs);
                 }
                 else
                 {

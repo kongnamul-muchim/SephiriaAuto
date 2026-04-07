@@ -1,19 +1,104 @@
 using System.Windows;
+using System.Windows.Controls;
+using SephiriaOptimizer.Models;
+using SephiriaOptimizer.Services;
 using SephiriaOptimizer.ViewModels;
 
 namespace SephiriaOptimizer;
 
-/// <summary>
-/// MainWindow 에 대한 상호 작용 논리
-/// </summary>
 public partial class MainWindow : Window
 {
+    private readonly MainViewModel _viewModel;
+    
+    
+    private void Log(string message)
+    {
+        try
+        {
+            var logPath = System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory,
+                "debug.log");
+            System.IO.File.AppendAllText(logPath, $"[{System.DateTime.Now:HH:mm:ss}] {message}\n");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Log failed: {ex.Message}");
+        }
+    }
+
     public MainWindow(MainViewModel viewModel)
     {
-        InitializeComponent();
-        DataContext = viewModel;
+        try
+        {
+            Log("MainWindow: 생성자 시작");
+            InitializeComponent();
+            Log("MainWindow: InitializeComponent 완료");
+            
+            _viewModel = viewModel;
+            DataContext = viewModel;
+            Log($"MainWindow DataContext 설정됨");
+            
+            // SearchBox에 ViewModel 설정
+            SearchBox.SetViewModels(viewModel.SearchViewModel, viewModel);
+            Log("MainWindow: SearchBox ViewModel 설정 완료");
+            
+            ExtraSlotsSlider.ValueChanged += ExtraSlotsSlider_ValueChanged;
+            Log($"MainWindow 초기화 완료");
+            
+            // 초기화 후 메시지 표시
+            _ = InitializeAndShowMessage();
+        }
+        catch (Exception ex)
+        {
+            Log($"MainWindow: ERROR - {ex.Message}");
+            Log($"MainWindow: StackTrace - {ex.StackTrace}");
+            if (ex.InnerException != null)
+            {
+                Log($"MainWindow: InnerException - {ex.InnerException.Message}");
+            }
+            throw;
+        }
+    }
+    
+    private async Task InitializeAndShowMessage()
+    {
+        try
+        {
+            Log("MainWindow: InitializeAsync 시작");
+            await _viewModel.InitializeAsync();
+            Log("MainWindow: InitializeAsync 완료");
+        }
+        catch (Exception ex)
+        {
+            Log($"MainWindow: InitializeAsync ERROR - {ex.Message}");
+            Log($"MainWindow: StackTrace - {ex.StackTrace}");
+            if (ex.InnerException != null)
+            {
+                Log($"MainWindow: InnerException - {ex.InnerException.Message}");
+            }
+        }
+    }
+    
+    private void ExtraSlotsSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        int extra = (int)e.NewValue;
+        int total = 24 + extra;
         
-        // 데이터 로드
-        _ = viewModel.InitializeAsync();
+        _viewModel.ExtraSlots = extra;
+        _viewModel.ResizeSlots(total);
+    }
+    
+    private void ItemList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        // 컨텍스트 메뉴 열기 이벤트
+    }
+    
+    private void RemoveMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        // 아이템 풀에서 제거
+        if (ItemList.SelectedItem is ItemPoolEntry entry)
+        {
+            _viewModel.RemoveItemFromPool(entry.ItemId);
+        }
     }
 }

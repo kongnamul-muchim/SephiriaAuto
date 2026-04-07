@@ -3,9 +3,6 @@ using SephiriaOptimizer.Services;
 
 namespace SephiriaOptimizer.Algorithms;
 
-/// <summary>
-/// 최적화 서비스 구현
-/// </summary>
 public class OptimizerService : IOptimizerService
 {
     private readonly IScoreCalculator _scoreCalculator;
@@ -19,6 +16,7 @@ public class OptimizerService : IOptimizerService
         InventoryState initialState,
         IReadOnlyList<Artifact> artifacts,
         IReadOnlyList<Slab> slabs,
+        List<int> priorityArtifactIds,
         OptimizationMode mode,
         IProgress<string>? progress = null,
         CancellationToken cancellationToken = default
@@ -26,45 +24,43 @@ public class OptimizerService : IOptimizerService
     {
         return mode switch
         {
-            OptimizationMode.Quick => await RunQuickOptimization(initialState, artifacts, slabs, progress, cancellationToken),
-            OptimizationMode.Full => await RunFullOptimization(initialState, artifacts, slabs, progress, cancellationToken),
+            OptimizationMode.Quick => await RunQuickOptimization(initialState, artifacts, slabs, priorityArtifactIds, progress, cancellationToken),
+            OptimizationMode.Full => await RunFullOptimization(initialState, artifacts, slabs, priorityArtifactIds, progress, cancellationToken),
             _ => throw new ArgumentException($"알 수 없는 최적화 모드: {mode}")
         };
     }
     
-    /// <summary>
-    /// 빠른 최적화 (유전 알고리즘)
-    /// </summary>
     private async Task<OptimizationResult> RunQuickOptimization(
         InventoryState initialState,
         IReadOnlyList<Artifact> artifacts,
         IReadOnlyList<Slab> slabs,
+        List<int> priorityArtifactIds,
         IProgress<string>? progress,
         CancellationToken cancellationToken
     )
     {
         progress?.Report("빠른 최적화 시작 (유전 알고리즘)...");
+        progress?.Report($"우선강화: {priorityArtifactIds.Count}개 아이템");
         
         var ga = new GeneticAlgorithmOptimizer(_scoreCalculator);
-        var result = await ga.RunAsync(initialState, artifacts, slabs, progress, cancellationToken);
+        var result = await ga.RunAsync(initialState, artifacts, slabs, priorityArtifactIds, progress, cancellationToken);
         
         progress?.Report($"완료! 최고점: {result.BestScore:F2}, 시간: {result.ElapsedTime.TotalSeconds:F1}초");
         
         return result;
     }
     
-    /// <summary>
-    /// 완전 최적화 (백트래킹 + 가지치기)
-    /// </summary>
     private async Task<OptimizationResult> RunFullOptimization(
         InventoryState initialState,
         IReadOnlyList<Artifact> artifacts,
         IReadOnlyList<Slab> slabs,
+        List<int> priorityArtifactIds,
         IProgress<string>? progress,
         CancellationToken cancellationToken
     )
     {
-        progress?.Report("완전 최적화 시작 (백트래킹 + 가지치기)...");
+        progress?.Report("완전 최적화 시작 (백트래킹)...");
+        progress?.Report($"우선강화: {priorityArtifactIds.Count}개 아이템");
         
         var bt = new BacktrackingOptimizer(_scoreCalculator);
         var result = await bt.RunAsync(initialState, artifacts, slabs, progress, cancellationToken);

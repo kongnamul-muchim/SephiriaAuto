@@ -42,6 +42,11 @@ public partial class SearchViewModel : ObservableObject
     private List<Slab> _slabs = new();
     
     /// <summary>
+    /// SearchCompleter 접근용 (SearchBox 에서 사용)
+    /// </summary>
+    public SearchCompleter SearchCompleter => _completer;
+    
+    /// <summary>
     /// 항목 추가 이벤트
     /// </summary>
     public event EventHandler<InventoryItemAddedEventArgs>? ItemAdded;
@@ -56,9 +61,35 @@ public partial class SearchViewModel : ObservableObject
     /// </summary>
     public async Task LoadDataAsync()
     {
-        var basePath = @"C:\Users\user\OneDrive\Desktop\SephiriaAuto";
+        // 실행 파일 기준 경로로 변경
+        var basePath = AppDomain.CurrentDomain.BaseDirectory;
         var artifactsPath = Path.Combine(basePath, "아티펙트_데이터.csv");
         var slabsPath = Path.Combine(basePath, "석판_데이터.csv");
+        
+        // 파일 존재 확인
+        if (!File.Exists(artifactsPath))
+        {
+            MessageBox.Show(
+                $"아티팩트 데이터를 찾을 수 없습니다:\n{artifactsPath}\n\n" +
+                $"실행 파일과 같은 폴더에 '아티펙트_데이터.csv'가 있어야 합니다.",
+                "오류",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error
+            );
+            return;
+        }
+        
+        if (!File.Exists(slabsPath))
+        {
+            MessageBox.Show(
+                $"석판 데이터를 찾을 수 없습니다:\n{slabsPath}\n\n" +
+                $"실행 파일과 같은 폴더에 '석판_데이터.csv'가 있어야 합니다.",
+                "오류",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error
+            );
+            return;
+        }
         
         Artifacts = await _dataLoader.LoadArtifactsAsync(artifactsPath);
         Slabs = await _dataLoader.LoadSlabsAsync(slabsPath);
@@ -66,6 +97,8 @@ public partial class SearchViewModel : ObservableObject
         // 인덱스 구축
         _completer.BuildArtifactIndex(Artifacts);
         _completer.BuildSlabIndex(Slabs);
+        
+        MessageBox.Show($"데이터 로드 완료:\n아티팩트 {Artifacts.Count}개\n석판 {Slabs.Count}개", "알림", MessageBoxButton.OK, MessageBoxImage.Information);
     }
     
     partial void OnSearchTextChanged(string value)
@@ -88,10 +121,11 @@ public partial class SearchViewModel : ObservableObject
     /// </summary>
     private void UpdateSuggestions(string prefix)
     {
-        if (string.IsNullOrEmpty(prefix) || prefix.Length < 1)
+        Suggestions.Clear();
+        
+        if (string.IsNullOrEmpty(prefix))
         {
             SuggestionsVisibility = Visibility.Collapsed;
-            Suggestions.Clear();
             return;
         }
         
@@ -102,7 +136,6 @@ public partial class SearchViewModel : ObservableObject
             maxResults: 10
         );
         
-        Suggestions.Clear();
         foreach (var result in results)
         {
             Suggestions.Add(result);
@@ -117,40 +150,14 @@ public partial class SearchViewModel : ObservableObject
     }
     
     /// <summary>
-    /// 선택된 항목 추가
+    /// 선택된 항목 추가 (public)
     /// </summary>
-    [RelayCommand(CanExecute = nameof(CanAddItem))]
-    private void AddSelectedItem()
+    public void AddItem()
     {
         if (SelectedSuggestion == null)
             return;
         
-        // 데이터 타입에 따라 InventoryItem 생성
-        InventoryItem? item = null;
-        
-        if (SelectedSuggestion.Data is Artifact artifact)
-        {
-            item = new InventoryItem(
-                Type: ItemType.Artifact,
-                DataId: artifact.Id,
-                Level: 0,  // 기본 레벨 0
-                Rotation: 0
-            );
-        }
-        else if (SelectedSuggestion.Data is Slab slab)
-        {
-            item = new InventoryItem(
-                Type: ItemType.Slab,
-                DataId: Slabs.IndexOf(slab),
-                Level: 0,
-                Rotation: 0
-            );
-        }
-        
-        if (item != null)
-        {
-            ItemAdded?.Invoke(this, new InventoryItemAddedEventArgs(item));
-        }
+        AddItemFromData(SelectedSuggestion.Data);
         
         // 검색창 초기화
         SearchText = string.Empty;
@@ -158,16 +165,35 @@ public partial class SearchViewModel : ObservableObject
         Suggestions.Clear();
     }
     
-    private bool CanAddItem() => SelectedSuggestion != null;
-    
     /// <summary>
-    /// 선택된 항목 추가 (public)
+    /// 데이터에서 직접 항목 추가
     /// </summary>
-    public void AddItem()
+    public void AddItemFromData(object data)
     {
-        if (CanAddItem())
+        InventoryItem? item = null;
+        
+        if (data is Artifact artifact)
         {
-            AddSelectedItemCommand.Execute(null);
+            item = new InventoryItem(
+                Type: ItemType.Artifact,
+                DataId: artifact.Id,
+                BaseLevel: 0,
+                Rotation: 0
+            );
+        }
+        else if (data is Slab slab)
+        {
+            item = new InventoryItem(
+                Type: ItemType.Slab,
+                DataId: Slabs.IndexOf(slab),
+                BaseLevel: 0,
+                Rotation: 0
+            );
+        }
+        
+        if (item != null)
+        {
+            ItemAdded?.Invoke(this, new InventoryItemAddedEventArgs(item));
         }
     }
     

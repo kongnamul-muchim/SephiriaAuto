@@ -40,6 +40,7 @@ public class ParallelGeneticAlgorithmTests
             initialState,
             _artifacts,
             _slabs,
+            new List<int>(),
             progress: null,
             CancellationToken.None
         );
@@ -63,6 +64,7 @@ public class ParallelGeneticAlgorithmTests
             initialState,
             _artifacts,
             _slabs,
+            new List<int>(),
             progress: null,
             CancellationToken.None
         );

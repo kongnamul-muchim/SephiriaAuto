@@ -1,81 +1,160 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using SephiriaOptimizer.Models;
+using SephiriaOptimizer.Utils;
 using SephiriaOptimizer.ViewModels;
 
 namespace SephiriaOptimizer.Views;
 
-/// <summary>
-/// SearchBox.xaml 에 대한 상호 작용 논리
-/// </summary>
 public partial class SearchBox : UserControl
 {
+    private SearchViewModel? _searchViewModel;
+    private MainViewModel? _mainViewModel;
+    private string _lastSearchText = "";
+    
     public SearchBox()
     {
         InitializeComponent();
+        SearchTextBox.TextChanged += SearchTextBox_TextChanged;
+        SearchTextBox.KeyDown += SearchTextBox_KeyDown;
+        SuggestionsListBox.SelectionChanged += SuggestionsListBox_SelectionChanged;
+        
+        // 우클릭 메뉴 설정
+        var menu = new System.Windows.Controls.ContextMenu();
+        var removeItem = new System.Windows.Controls.MenuItem { Header = "아이템 제거 (우클릭)" };
+        removeItem.Click += (s, e) => RemoveSelectedItem();
+        menu.Items.Add(removeItem);
+        SuggestionsListBox.ContextMenu = menu;
+    }
+    
+    public void SetViewModels(SearchViewModel searchVm, MainViewModel mainVm)
+    {
+        _searchViewModel = searchVm;
+        _mainViewModel = mainVm;
+        
+        // SearchViewModel 의 ItemAdded 이벤트 구독 → 아이템 풀에 추가
+        searchVm.ItemAdded += (s, e) => {
+            _mainViewModel?.AddItemToPool(e.Item);
+        };
+    }
+    
+    private void SearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_searchViewModel == null) return;
+        
+        var text = SearchTextBox.Text;
+        if (string.IsNullOrEmpty(text) || text == _lastSearchText)
+        {
+            if (string.IsNullOrEmpty(text))
+                SuggestionsListBox.Visibility = Visibility.Collapsed;
+            return;
+        }
+        
+        _lastSearchText = text;
+        
+        // 직접 검색 수행
+        var results = _searchViewModel.SearchCompleter.GetSuggestions(text, _searchViewModel.IncludeArtifacts, _searchViewModel.IncludeSlabs, 10);
+        
+        SuggestionsListBox.Items.Clear();
+        foreach (var result in results)
+        {
+            SuggestionsListBox.Items.Add(result);
+        }
+        
+        if (SuggestionsListBox.Items.Count > 0)
+        {
+            SuggestionsListBox.Visibility = Visibility.Visible;
+            SuggestionsListBox.SelectedIndex = 0;
+        }
+        else
+        {
+            SuggestionsListBox.Visibility = Visibility.Collapsed;
+        }
     }
     
     private void SearchTextBox_KeyDown(object sender, KeyEventArgs e)
     {
+        if (_searchViewModel == null) return;
+        
         if (e.Key == Key.Enter)
         {
-            // 엔터 입력 시 추가
-            AddButton_Click(sender, e);
+            TryAddItem();
             e.Handled = true;
         }
         else if (e.Key == Key.Escape)
         {
-            // ESC 시 드롭다운 닫기
-            if (DataContext is SearchViewModel vm)
-            {
-                vm.CloseSuggestions();
-            }
+            SuggestionsListBox.Visibility = Visibility.Collapsed;
             e.Handled = true;
         }
-        else if (e.Key == Key.Down)
+        else if (e.Key == Key.Down && SuggestionsListBox.Items.Count > 0)
         {
-            // 아래 화살표: 첫 번째 항목 선택
-            if (SuggestionsListBox.Items.Count > 0)
-            {
-                SuggestionsListBox.SelectedIndex = 0;
-                SuggestionsListBox.Focus();
-                e.Handled = true;
-            }
+            if (SuggestionsListBox.SelectedIndex < SuggestionsListBox.Items.Count - 1)
+                SuggestionsListBox.SelectedIndex++;
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Up && SuggestionsListBox.Items.Count > 0)
+        {
+            if (SuggestionsListBox.SelectedIndex > 0)
+                SuggestionsListBox.SelectedIndex--;
+            e.Handled = true;
+        }
+    }
+    
+    private void SuggestionsListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (SuggestionsListBox.SelectedItem is SearchResult result)
+        {
+            _searchViewModel.SelectedSuggestion = result;
         }
     }
     
     private void AddButton_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is SearchViewModel vm)
-        {
-            vm.AddItem();
-        }
+        TryAddItem();
     }
     
-    private void SuggestionsListBox_KeyDown(object sender, KeyEventArgs e)
+    private void TryAddItem()
     {
-        if (e.Key == Key.Enter)
+        if (_searchViewModel == null) return;
+        
+        object? data = null;
+        
+        // 선택된 항목이 있으면
+        if (SuggestionsListBox.SelectedItem is SearchResult selected)
         {
-            // 엔터로 항목 선택
-            if (DataContext is SearchViewModel vm && vm.SelectedSuggestion != null)
-            {
-                vm.AddItem();
-            }
-            e.Handled = true;
+            data = selected.Data;
         }
-        else if (e.Key == Key.Escape)
+        else if (!string.IsNullOrEmpty(SearchTextBox.Text))
         {
-            // ESC: 검색창으로 포커스 이동
-            SearchTextBox.Focus();
-            e.Handled = true;
+            // 정확한 이름으로 찾기
+            data = _searchViewModel.SearchCompleter.FindExact(SearchTextBox.Text);
+        }
+        
+        if (data != null)
+        {
+            _searchViewModel.AddItemFromData(data);
+            SearchTextBox.Text = "";
+            SuggestionsListBox.Items.Clear();
+            SuggestionsListBox.Visibility = Visibility.Collapsed;
         }
     }
     
     private void SuggestionsListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (DataContext is SearchViewModel vm && vm.SelectedSuggestion != null)
+        if (SuggestionsListBox.SelectedItem is SearchResult result)
         {
-            vm.AddItem();
+            _searchViewModel?.AddItemFromData(result.Data);
+            SearchTextBox.Text = "";
+            SuggestionsListBox.Items.Clear();
+            SuggestionsListBox.Visibility = Visibility.Collapsed;
         }
+    }
+    
+    private void RemoveSelectedItem()
+    {
+        // TODO: 아이템 제거 기능 구현
+        if (SuggestionsListBox.Items.Count == 0)
+            SuggestionsListBox.Visibility = System.Windows.Visibility.Collapsed;
     }
 }

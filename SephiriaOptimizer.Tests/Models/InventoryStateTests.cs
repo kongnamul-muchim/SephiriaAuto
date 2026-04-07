@@ -37,7 +37,7 @@ public class InventoryStateTests
         // Assert
         Assert.Equal(ItemType.Artifact, inventory.Slots[0]?.Type);
         Assert.Equal(0, inventory.Slots[0]?.DataId);
-        Assert.Equal(4, inventory.Slots[0]?.Level);
+        Assert.Equal(4, inventory.Slots[0]?.BaseLevel);
     }
     
     [Fact]

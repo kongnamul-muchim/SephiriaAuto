@@ -32,6 +32,9 @@ public static class DependencyInjection
         services.AddTransient<SearchViewModel>();
         services.AddTransient<MainViewModel>();
         
+        // Views (WPF 윈도우)
+        services.AddTransient<MainWindow>();
+        
         return services;
     }
     

@@ -65,6 +65,7 @@ public class PerformanceTests
         var sw = Stopwatch.StartNew();
         var result = await ga.RunAsync(
             inventory, artifacts, slabs,
+            new List<int>(),
             progress: null,
             CancellationToken.None
         );

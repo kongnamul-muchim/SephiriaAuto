@@ -1,3 +1,5 @@
+using SephiriaOptimizer.Models;
+
 namespace SephiriaOptimizer.Utils;
 
 /// <summary>
@@ -110,6 +112,39 @@ public static class SlotMath
     }
     
     /// <summary>
+    /// 주어진 슬롯이 인벤토리 가장자리인지 확인 (첫/마지막 행 또는 열)
+    /// </summary>
+    public static bool IsOnEdge(int index, int width, int height)
+    {
+        var (col, row) = ToCoord(index, width);
+        return col == 0 || col == width - 1 || row == 0 || row == height - 1;
+    }
+    
+    /// <summary>
+    /// 주어진 슬롯이 인벤토리 안쪽인지 확인 (가장자리가 아닌)
+    /// </summary>
+    public static bool IsNotOnEdge(int index, int width, int height)
+    {
+        return !IsOnEdge(index, width, height);
+    }
+    
+    /// <summary>
+    /// 양쪽 칸이 모두 비어있는지 확인 (좌우 모두 빈 슬롯)
+    /// </summary>
+    public static bool AreBothAdjacentEmpty(int index, int width, int height, InventoryItem?[] slots)
+    {
+        var (col, row) = ToCoord(index, width);
+        
+        // 왼쪽 칸이 비어있는지
+        bool leftEmpty = col > 0 && (slots[index - 1]?.IsEmpty ?? true);
+        
+        // 오른쪽 칸이 비어있는지
+        bool rightEmpty = col < width - 1 && (slots[index + 1]?.IsEmpty ?? true);
+        
+        return leftEmpty && rightEmpty;
+    }
+    
+    /// <summary>
     /// 대각선 라인 (오른쪽 상단 방향) 인덱스들 반환
     /// </summary>
     public static IEnumerable<int> GetDiagonalSlashIndices(int centerIndex, int width, int height)
@@ -137,17 +172,49 @@ public static class SlotMath
     }
     
     /// <summary>
-    /// 인벤토리 크기 계산 (기본 6x4, 확장 가능)
+    /// 인벤토리 크기 계산 (기본 24 칸, 1 칸씩 증가)
+    /// 왼쪽 아래부터 1 칸씩 추가
     /// </summary>
-    public static (int width, int height) CalculateInventorySize(int extraSlots = 0)
+    public static (int width, int height, int[] extraSlots) CalculateInventorySize(int extraSlots = 0)
     {
         const int BaseWidth = 6;
         const int BaseHeight = 4;
-        const int BaseSlots = BaseWidth * BaseHeight; // 24
+        const int BaseSlots = 24;
+        const int MaxExtraSlots = 18;  // 최대 42 슬롯
         
-        var totalSlots = BaseSlots + extraSlots;
-        var height = (int)Math.Ceiling((double)totalSlots / BaseWidth);
+        var actualExtraSlots = Math.Min(extraSlots, MaxExtraSlots);
+        var totalSlots = BaseSlots + actualExtraSlots;
+        var height = BaseHeight + (actualExtraSlots / BaseWidth);
+        if (actualExtraSlots % BaseWidth > 0)
+            height++;
         
-        return (BaseWidth, height);
+        // 추가 슬롯 인덱스 (왼쪽 아래부터)
+        var extraSlotIndices = new List<int>();
+        for (int i = 0; i < actualExtraSlots; i++)
+        {
+            extraSlotIndices.Add(BaseSlots + i);
+        }
+        
+        return (BaseWidth, height, extraSlotIndices.ToArray());
+    }
+    
+    /// <summary>
+    /// 주어진 인덱스가 유효한 슬롯인지 확인
+    /// </summary>
+    public static bool IsValidSlot(int index, int width, int height, int[] extraSlotIndices)
+    {
+        var (col, row) = ToCoord(index, width);
+        if (row >= height) return false;
+        
+        // 마지막 행이 불완전한 경우
+        if (row == height - 1 && extraSlotIndices.Length > 0)
+        {
+            var lastRowStart = (height - 1) * width;
+            var lastRowSlots = extraSlotIndices.Length % width;
+            if (lastRowSlots == 0) lastRowSlots = width;
+            if (col >= lastRowSlots) return false;
+        }
+        
+        return true;
     }
 }

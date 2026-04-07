@@ -10,16 +10,22 @@ namespace SephiriaOptimizer.Algorithms;
 public class BacktrackingOptimizer
 {
     private readonly IScoreCalculator _scoreCalculator;
-    
     private InventoryState? _bestState;
     private double _bestScore;
     private int _evaluatedCount;
     private int _prunedCount;
-    private CancellationToken _cancellationToken;
     
     public BacktrackingOptimizer(IScoreCalculator scoreCalculator)
     {
         _scoreCalculator = scoreCalculator;
+    }
+    
+    private void Reset()
+    {
+        _bestState = null;
+        _bestScore = 0;
+        _evaluatedCount = 0;
+        _prunedCount = 0;
     }
     
     /// <summary>
@@ -33,111 +39,91 @@ public class BacktrackingOptimizer
         CancellationToken cancellationToken = default
     )
     {
-        var startTime = DateTime.Now;
-        
-        _bestState = null;
-        _bestScore = 0;
-        _evaluatedCount = 0;
-        _prunedCount = 0;
-        _cancellationToken = cancellationToken;
-        
-        progress?.Report("백트래킹 최적화 시작...");
-        
-        // 1. 아티팩트 조합 생성 (고유 제약 고려)
-        var artifactCombinations = GenerateArtifactCombinations(artifacts, initialInventory.SlotCount);
-        
-        progress?.Report($"아티팩트 조합 {artifactCombinations.Count} 개 생성");
-        
-        // 2. 각 조합에 대해 석판 배치 최적화
-        int totalCombinations = artifactCombinations.Count;
-        int processed = 0;
-        
-        foreach (var artifactPlacement in artifactCombinations)
+        return await Task.Run(() =>
         {
-            _cancellationToken.ThrowIfCancellationRequested();
+            Reset();
+            var startTime = DateTime.Now;
             
-            var inventory = new InventoryState(initialInventory.Width, initialInventory.Height);
+            progress?.Report("완전 최적화 시작...");
             
-            // 아티팩트 배치
-            foreach (var (slotIndex, artifactId, level) in artifactPlacement)
+            var artifactCombinations = GenerateArtifactCombinations(initialInventory, artifacts, initialInventory.SlotCount);
+            
+            progress?.Report($"아티팩트 조합 {artifactCombinations.Count} 개 생성");
+            
+            int totalCombinations = artifactCombinations.Count;
+            int processed = 0;
+            
+            foreach (var artifactPlacement in artifactCombinations)
             {
-                inventory.SetItem(slotIndex, new InventoryItem(ItemType.Artifact, artifactId, level, 0));
+                if (cancellationToken.IsCancellationRequested)
+                    throw new OperationCanceledException();
+                
+                var inventory = new InventoryState(initialInventory.Width, initialInventory.Height);
+                
+                foreach (var (slotIndex, artifactId, level) in artifactPlacement)
+                {
+                    inventory.SetItem(slotIndex, new InventoryItem(ItemType.Artifact, artifactId, level, 0));
+                }
+                
+                OptimizeSlabs(inventory, artifacts, slabs);
+                
+                processed++;
+                if (processed % 50 == 0)
+                {
+                    progress?.Report($"{processed}/{totalCombinations} 처리 (최고점: {_bestScore:F2})");
+                }
             }
             
-            // 석판 배치 최적화
-            OptimizeSlabs(inventory, artifacts, slabs);
+            var elapsed = DateTime.Now - startTime;
+            progress?.Report($"완료! 최고점: {_bestScore:F2}");
             
-            processed++;
-            if (processed % 100 == 0)
-            {
-                progress?.Report($"{processed}/{totalCombinations} 처리 중 (최고점: {_bestScore:F2})");
-            }
-            
-            // 10 초마다 진행 보고
-            if ((DateTime.Now - startTime).TotalSeconds > 10)
-            {
-                progress?.Report($"{processed}/{totalCombinations} 처리, 최고점: {_bestScore:F2}");
-                startTime = DateTime.Now;
-            }
-        }
-        
-        var elapsed = DateTime.Now - startTime;
-        
-        progress?.Report($"완료! 최고점: {_bestScore:F2}, 평가: {_evaluatedCount}, 가지치기: {_prunedCount}");
-        
-        return new OptimizationResult(
-            BestState: _bestState ?? initialInventory,
-            BestScore: _bestScore,
-            ElapsedTime: elapsed,
-            Generations: 0,
-            EvaluatedCount: _evaluatedCount
-        );
+            return new OptimizationResult(
+                BestState: _bestState ?? initialInventory,
+                BestScore: _bestScore,
+                ElapsedTime: elapsed,
+                Generations: 0,
+                EvaluatedCount: _evaluatedCount
+            );
+        }, cancellationToken);
     }
     
     /// <summary>
-    /// 아티팩트 조합 생성
+    /// 아티팩트 조합 생성 (현재 인벤토리의 아이템만)
     /// </summary>
     private List<List<(int slotIndex, int artifactId, int level)>> GenerateArtifactCombinations(
-        IReadOnlyList<Artifact> artifacts, int slotCount)
+        InventoryState initialInventory, IReadOnlyList<Artifact> artifacts, int slotCount)
     {
         var combinations = new List<List<(int, int, int)>>();
         
-        // 고유 아티팩트와 비고유 아티팩트 분리
-        var uniqueArtifacts = artifacts.Where(a => a.IsUnique).ToList();
-        var nonUniqueArtifacts = artifacts.Where(a => !a.IsUnique).ToList();
-        
-        // 고유 아티팩트는 최대 1 개씩만 사용
-        // 비고유 아티팩트는 중복 가능 (단, 슬롯 수 제한)
-        
-        // 단순화: 고유 아티팩트 부분집합 + 비고유 일부
-        var uniqueSubsets = GetPowerSet(uniqueArtifacts);
-        
-        foreach (var subset in uniqueSubsets.Take(1000))  // 제한: 최대 1000 개
+        // 현재 인벤토리에서 아티팩트만 추출
+        var itemsInInventory = new List<(int artifactId, int level)>();
+        for (int i = 0; i < initialInventory.Slots.Length; i++)
         {
-            if (subset.Count > slotCount) continue;
-            
+            var item = initialInventory.Slots[i];
+            if (item != null && item.Type == ItemType.Artifact)
+            {
+                itemsInInventory.Add((item.DataId, item.BaseLevel));
+            }
+        }
+        
+        if (itemsInInventory.Count == 0)
+        {
+            return combinations;  // 빈 조합 반환
+        }
+        
+        // 모든 순열 시도 (최대 500 개로 제한, 성능 고려)
+        var perms = GetPermutations(itemsInInventory, Math.Min(itemsInInventory.Count, slotCount));
+        foreach (var perm in perms.Take(500))
+        {
             var placement = new List<(int, int, int)>();
             var availableSlots = Enumerable.Range(0, slotCount).ToList();
             
-            // 고유 아티팩트 배치
-            foreach (var artifact in subset)
+            foreach (var (artifactId, level) in perm)
             {
                 if (availableSlots.Count == 0) break;
                 var slot = availableSlots[0];
                 availableSlots.RemoveAt(0);
-                placement.Add((slot, artifact.Id, artifact.MaxLevel));
-            }
-            
-            // 비고유 아티팩트 일부 추가 (50% 확률)
-            foreach (var artifact in nonUniqueArtifacts)
-            {
-                if (availableSlots.Count == 0) break;
-                if (new Random().NextDouble() < 0.5)
-                {
-                    var slot = availableSlots[0];
-                    availableSlots.RemoveAt(0);
-                    placement.Add((slot, artifact.Id, artifact.MaxLevel));
-                }
+                placement.Add((slot, artifactId, level));
             }
             
             combinations.Add(placement);
@@ -147,81 +133,92 @@ public class BacktrackingOptimizer
     }
     
     /// <summary>
-    /// 멱집합 생성
+    /// 순열 생성
     /// </summary>
-    private List<List<Artifact>> GetPowerSet(List<Artifact> artifacts)
+    private IEnumerable<List<(int artifactId, int level)>> GetPermutations(List<(int, int)> items, int length)
     {
-        var result = new List<List<Artifact>> { new List<Artifact>() };
-        
-        foreach (var artifact in artifacts)
+        if (length == 1)
         {
-            var newSubsets = new List<List<Artifact>>();
-            foreach (var subset in result)
+            foreach (var item in items)
             {
-                var newSubset = new List<Artifact>(subset) { artifact };
-                newSubsets.Add(newSubset);
+                yield return new List<(int, int)> { item };
             }
-            result.AddRange(newSubsets);
+            yield break;
         }
         
-        return result;
+        foreach (var item in items)
+        {
+            var remaining = items.Where(x => x != item).ToList();
+            foreach (var perm in GetPermutations(remaining, length - 1))
+            {
+                perm.Insert(0, item);
+                yield return perm;
+            }
+        }
     }
     
     /// <summary>
-    /// 석판 배치 최적화 (그리디 접근)
+    /// 석판 배치 최적화 (그리디)
     /// </summary>
-    private void OptimizeSlabs(
-        InventoryState inventory,
-        IReadOnlyList<Artifact> artifacts,
-        IReadOnlyList<Slab> slabs
-    )
+    private void OptimizeSlabs(InventoryState inventory, IReadOnlyList<Artifact> artifacts, IReadOnlyList<Slab> slabs)
     {
         var emptySlots = inventory.GetEmptySlotIndices().ToList();
-        
         if (emptySlots.Count == 0)
         {
-            // 빈 슬롯 없으면 석판 배치 불가
             EvaluateAndSave(inventory, artifacts, slabs);
             return;
         }
         
-        // 석판은 일부만 배치 (전체 탐색은 너무 큼)
-        var slabsList = slabs.ToList();
-        var slabsToPlace = slabsList.Where(s => !s.HasActivationCondition).Take(5).ToList();
-        
-        if (slabsToPlace.Count == 0)
+        // 현재 인벤토리에 있는 석판만 추출 (DB 전체가 아님)
+        var slabItemsInInventory = new List<(int slotIndex, int dataId)>();
+        for (int i = 0; i < inventory.Slots.Length; i++)
         {
-            EvaluateAndSave(inventory, artifacts, slabs);
-            return;
-        }
-        
-        // 그리디하게 석판 배치 (점수가 가장 좋아지는 위치)
-        foreach (var slab in slabsToPlace)
-        {
-            if (emptySlots.Count == 0) break;
-            
-            var slabIndex = slabsList.IndexOf(slab);
-            var bestSlot = -1;
-            var bestScore = double.MinValue;
-            
-            foreach (var slot in emptySlots)
+            var item = inventory.Slots[i];
+            if (item != null && item.Type == ItemType.Slab)
             {
-                inventory.SetItem(slot, new InventoryItem(ItemType.Slab, slabIndex, 0, 0));
+                slabItemsInInventory.Add((i, item.DataId));
+            }
+        }
+        
+        // 이미 배치된 석판이 없으면 빈 슬롯에 하나씩 테스트 (최대 3개)
+        if (slabItemsInInventory.Count == 0)
+        {
+            EvaluateAndSave(inventory, artifacts, slabs);
+            return;
+        }
+        
+        // 기존 석판 위치 최적화: 각 석판에 대해 최선의 위치 찾기
+        foreach (var (originalSlot, slabDataId) in slabItemsInInventory)
+        {
+            inventory.ClearSlot(originalSlot);
+        }
+        
+        var availableSlots = inventory.GetEmptySlotIndices().ToList();
+        
+        // 간단한 그리디: 각 석판을 빈 슬롯에 하나씩 배치하며 최고점 찾기
+        foreach (var (originalSlot, slabDataId) in slabItemsInInventory)
+        {
+            int bestSlotIdx = -1;
+            double bestScore = double.MinValue;
+            
+            foreach (var slotIdx in availableSlots)
+            {
+                inventory.SetItem(slotIdx, new InventoryItem(ItemType.Slab, slabDataId, 0, 0));
                 var score = _scoreCalculator.Calculate(inventory, artifacts, slabs);
                 
                 if (score > bestScore)
                 {
                     bestScore = score;
-                    bestSlot = slot;
+                    bestSlotIdx = slotIdx;
                 }
                 
-                inventory.ClearSlot(slot);
+                inventory.ClearSlot(slotIdx);
             }
             
-            if (bestSlot >= 0)
+            if (bestSlotIdx >= 0)
             {
-                inventory.SetItem(bestSlot, new InventoryItem(ItemType.Slab, slabIndex, 0, 0));
-                emptySlots.Remove(bestSlot);
+                inventory.SetItem(bestSlotIdx, new InventoryItem(ItemType.Slab, slabDataId, 0, 0));
+                availableSlots.Remove(bestSlotIdx);
             }
         }
         

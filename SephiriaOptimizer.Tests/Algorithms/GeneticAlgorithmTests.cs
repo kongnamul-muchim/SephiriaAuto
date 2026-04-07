@@ -39,9 +39,10 @@ public class GeneticAlgorithmTests
         
         // Act
         var result = await optimizer.RunAsync(
-            initialState, 
-            _artifacts, 
+            initialState,
+            _artifacts,
             _slabs,
+            new List<int>(),
             progress: null,
             CancellationToken.None
         );
@@ -66,6 +67,7 @@ public class GeneticAlgorithmTests
             initialState,
             _artifacts,
             _slabs,
+            new List<int>(),
             progress: null,
             CancellationToken.None
         );
@@ -87,6 +89,7 @@ public class GeneticAlgorithmTests
             initialState,
             _artifacts,
             _slabs,
+            new List<int>(),
             progress: null,
             CancellationToken.None
         );

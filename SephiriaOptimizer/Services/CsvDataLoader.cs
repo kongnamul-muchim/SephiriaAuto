@@ -57,12 +57,16 @@ public class CsvDataLoader : IDataLoader
             if (string.IsNullOrEmpty(constraint))
                 constraint = null;
             
+            // 제약 조건 파싱
+            var constraintType = Artifact.ParseConstraint(constraint);
+            
             artifacts.Add(new Artifact(
                 Id: artifacts.Count,
                 Name: name,
                 MaxLevel: maxLevel,
                 IsUnique: isUnique,
-                Constraint: constraint
+                Constraint: constraint,
+                ConstraintType: constraintType
             ));
         }
         
@@ -254,36 +258,33 @@ public class CsvDataLoader : IDataLoader
     /// </summary>
     private static (int col, int row)? ParseSpecialCoords(string rangePart)
     {
-        // 특수 범위는 파싱 후 별도 처리가 필요함
-        // 여기서는 임시로 (999, 999)等特殊 값으로 표시
-        // 실제 계산 시 별도 로직으로 처리
-        
+        // 특수 범위는 SlabEffectCoords 사용
         if (rangePart.Contains("ALL"))
         {
             // (ALL,0) = 열 전체, (0,ALL) = 행 전체
-            if (rangePart == "(ALL,0)") return (999, 0);  // 열 전체
-            if (rangePart == "(0,ALL)") return (0, 999);  // 행 전체
-            if (rangePart == "(ALL,ALL)") return (999, 999);  // 전체
+            if (rangePart == "(ALL,0)") return SlabEffectCoords.ColumnAll;
+            if (rangePart == "(0,ALL)") return SlabEffectCoords.RowAll;
+            if (rangePart == "(ALL,ALL)") return SlabEffectCoords.All;
         }
         
         if (rangePart.Contains("ROW_ALL"))
         {
-            if (rangePart == "(0,ROW_ALL)") return (0, 999);  // 행 전체
+            if (rangePart == "(0,ROW_ALL)") return SlabEffectCoords.RowAll;
         }
         
         if (rangePart.Contains("TOP_ROW"))
         {
-            return (888, 0);  // 최상단 행
+            return SlabEffectCoords.TopRow;
         }
         
         if (rangePart.Contains("BOTTOM_ROW"))
         {
-            return (888, 1);  // 최하단 행
+            return SlabEffectCoords.BottomRow;
         }
         
         if (rangePart.Contains("DIAG"))
         {
-            return (777, 0);  // 대각선
+            return SlabEffectCoords.DiagonalSlash;
         }
         
         return null;

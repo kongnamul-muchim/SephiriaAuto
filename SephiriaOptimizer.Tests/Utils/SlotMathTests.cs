@@ -106,9 +106,9 @@ public class SlotMathTests
     public void CalculateInventorySize_WithExtraSlots()
     {
         // Act
-        var (width1, height1) = SlotMath.CalculateInventorySize(0);    // 기본
-        var (width2, height2) = SlotMath.CalculateInventorySize(6);    // 6 칸 추가
-        var (width3, height3) = SlotMath.CalculateInventorySize(10);   // 10 칸 추가
+        var (width1, height1, _) = SlotMath.CalculateInventorySize(0);    // 기본
+        var (width2, height2, _) = SlotMath.CalculateInventorySize(6);    // 6 칸 추가
+        var (width3, height3, _) = SlotMath.CalculateInventorySize(10);   // 10 칸 추가
         
         // Assert
         Assert.Equal(6, width1);

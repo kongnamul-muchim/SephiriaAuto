@@ -49,6 +49,7 @@ public class IntegrationTests
             initialState,
             artifacts,
             slabs,
+            new List<int>(),
             progress: null,
             CancellationToken.None
         );
@@ -80,12 +81,14 @@ public class IntegrationTests
         // Act - 순차 실행
         var seqResult = await sequentialGa.RunAsync(
             initialState, artifacts, slabs,
+            new List<int>(),
             progress: null, CancellationToken.None
         );
         
         // Act - 병렬 실행
         var parResult = await parallelGa.RunAsync(
             initialState, artifacts, slabs,
+            new List<int>(),
             progress: null, CancellationToken.None
         );
         

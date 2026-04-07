@@ -1,10 +1,9 @@
-﻿<Application x:Class="SephiriaOptimizer.App"
+<Application x:Class="SephiriaOptimizer.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:SephiriaOptimizer"
-             xmlns:converters="clr-namespace:SephiriaOptimizer.Converters"
-             StartupUri="MainWindow.xaml">
+             xmlns:converters="clr-namespace:SephiriaOptimizer.Converters">
     <Application.Resources>
         <converters:InverseBoolConverter x:Key="InverseBoolConverter"/>
+        <converters:BoolToOpacityConverter x:Key="BoolToOpacityConverter"/>
     </Application.Resources>
 </Application>
