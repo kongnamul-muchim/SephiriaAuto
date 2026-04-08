@@ -200,16 +200,84 @@ public partial class MainViewModel : ObservableObject
 /// </summary>
     public void AddItemToPool(InventoryItem item)
     {
+        AddItemToPool(item, false);
+    }
+    
+    /// <summary>
+    /// 아이템 추가 (아이템 풀에 추가)
+    /// </summary>
+    public void AddItemToPool(InventoryItem item, bool isPriority)
+    {
         // 고유 ID 부여
         var entry = new ItemPoolEntry(
             ItemId: _nextItemId++,
             Item: item,
-            DisplayName: GetItemDisplayName(item)
+            DisplayName: GetItemDisplayName(item),
+            IsPriority: isPriority
         );
         
         ItemPool.Add(entry);
         OnPropertyChanged(nameof(ItemCountText));
         StatusMessage = $"아이템 추가됨: {entry.DisplayName}";
+    }
+    
+    /// <summary>
+    /// 아티펙트 레벨 올리기
+    /// </summary>
+    public void IncreaseLevel(int itemId)
+    {
+        var entry = ItemPool.FirstOrDefault(e => e.ItemId == itemId);
+        if (entry == null) return;
+        if (entry.Item.Type != ItemType.Artifact) return;
+        
+        // 최대 레벨 확인
+        if (entry.Item.DataId >= 0 && entry.Item.DataId < _searchViewModel.Artifacts.Count)
+        {
+            var artifact = _searchViewModel.Artifacts[entry.Item.DataId];
+            if (entry.Item.BaseLevel >= artifact.MaxLevel) return;
+        }
+        
+        // 레벨 증가
+        var newItem = entry.Item with { BaseLevel = entry.Item.BaseLevel + 1 };
+        var newEntry = entry with { Item = newItem, DisplayName = GetItemDisplayName(newItem) };
+        
+        int index = ItemPool.IndexOf(entry);
+        ItemPool[index] = newEntry;
+    }
+    
+    /// <summary>
+    /// 아티펙트 레벨 내리기
+    /// </summary>
+    public void DecreaseLevel(int itemId)
+    {
+        var entry = ItemPool.FirstOrDefault(e => e.ItemId == itemId);
+        if (entry == null) return;
+        if (entry.Item.Type != ItemType.Artifact) return;
+        if (entry.Item.BaseLevel <= 0) return;
+        
+        // 레벨 감소
+        var newItem = entry.Item with { BaseLevel = entry.Item.BaseLevel - 1 };
+        var newEntry = entry with { Item = newItem, DisplayName = GetItemDisplayName(newItem) };
+        
+        int index = ItemPool.IndexOf(entry);
+        ItemPool[index] = newEntry;
+    }
+    
+    /// <summary>
+    /// 우선 강화 토글
+    /// </summary>
+    public void TogglePriority(int itemId)
+    {
+        var entry = ItemPool.FirstOrDefault(e => e.ItemId == itemId);
+        if (entry == null) return;
+        if (entry.Item.Type != ItemType.Artifact) return;
+        
+        var newEntry = entry with { IsPriority = !entry.IsPriority };
+        
+        int index = ItemPool.IndexOf(entry);
+        ItemPool[index] = newEntry;
+        
+        StatusMessage = newEntry.IsPriority ? $"优先强化 활성화: {entry.DisplayName}" : $"優先强化 해제: {entry.DisplayName}";
     }
     
     /// <summary>
@@ -544,11 +612,18 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var progress = new Progress<string>(msg => StatusMessage = msg);
+            // 우선 강화 아티팩트 ID 추출
+            var priorityArtifactIds = ItemPool
+                .Where(e => e.IsPriority && e.Item.Type == ItemType.Artifact)
+                .Select(e => e.Item.DataId)
+                .Distinct()
+                .ToList();
+            
             var result = await _optimizerService.OptimizeAsync(
                 inventory, 
                 _searchViewModel.Artifacts, 
                 _searchViewModel.Slabs,
-                new List<int>(),  // 우선강화 (나중에 구현)
+                priorityArtifactIds,
                 mode, 
                 progress
             );
@@ -601,5 +676,6 @@ public partial class InventorySlotViewModel : ObservableObject
 public record ItemPoolEntry(
     int ItemId,              // 고유 ID (각 아이템마다 다름)
     InventoryItem Item,      // 아이템 데이터
-    string DisplayName       // 표시 이름
+    string DisplayName,      // 표시 이름
+    bool IsPriority = false  // 우선 강화 여부
 );

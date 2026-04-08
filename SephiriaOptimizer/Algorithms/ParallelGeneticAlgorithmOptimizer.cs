@@ -68,6 +68,7 @@ public class ParallelGeneticAlgorithmOptimizer : GeneticAlgorithmOptimizerBase
         double[] fitnesses,
         IReadOnlyList<Artifact> artifacts,
         IReadOnlyList<Slab> slabs,
+        List<int> priorityArtifactIds,
         CancellationToken cancellationToken
     )
     {

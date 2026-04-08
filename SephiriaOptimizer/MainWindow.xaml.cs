@@ -101,4 +101,40 @@ public partial class MainWindow : Window
             _viewModel.RemoveItemFromPool(entry.ItemId);
         }
     }
+    
+    private void DecreaseLevel_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.Tag is int itemId)
+        {
+            _viewModel.DecreaseLevel(itemId);
+        }
+    }
+    
+    private void IncreaseLevel_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.Tag is int itemId)
+        {
+            _viewModel.IncreaseLevel(itemId);
+        }
+    }
+    
+    private void TogglePriority_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.Tag is int itemId)
+        {
+            _viewModel.TogglePriority(itemId);
+        }
+    }
+    
+    private void ItemList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        // 더블 클릭으로 우선 강화 토글
+        if (ItemList.SelectedItem is ItemPoolEntry entry)
+        {
+            if (entry.Item.Type == ItemType.Artifact)
+            {
+                _viewModel.TogglePriority(entry.ItemId);
+            }
+        }
+    }
 }

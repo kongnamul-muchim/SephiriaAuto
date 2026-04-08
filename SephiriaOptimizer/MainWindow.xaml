@@ -41,10 +41,39 @@
                     
                     <ListBox x:Name="ItemList" Grid.Row="0" 
                              ItemsSource="{Binding ItemPool}"
-                             SelectionMode="Single">
+                             SelectionMode="Single"
+                             MouseDoubleClick="ItemList_MouseDoubleClick">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding DisplayName}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    
+                                    <!-- 우선 강화 표시 -->
+                                    <TextBlock Grid.Column="0" Text="★" FontSize="16" FontWeight="Bold"
+                                               Foreground="Gold" Margin="0,0,5,0"
+                                               Visibility="{Binding IsPriority, Converter={StaticResource BoolToOpacityConverter}}"/>
+                                    
+                                    <!-- 아이템 이름 -->
+                                    <TextBlock Grid.Column="1" Text="{Binding DisplayName}" VerticalAlignment="Center"/>
+                                    
+                                    <!-- 레벨 감소 버튼 -->
+                                    <Button Grid.Column="2" Content="-" Width="25" Height="25" Margin="5,0,0,0"
+                                            Click="DecreaseLevel_Click" Tag="{Binding ItemId}"/>
+                                    
+                                    <!-- 레벨 증가 버튼 -->
+                                    <Button Grid.Column="3" Content="+" Width="25" Height="25" Margin="3,0,0,0"
+                                            Click="IncreaseLevel_Click" Tag="{Binding ItemId}"/>
+                                    
+                                    <!-- 우선 강화 버튼 -->
+                                    <Button Grid.Column="4" Content="★" Width="25" Height="25" Margin="5,0,0,0"
+                                            Click="TogglePriority_Click" Tag="{Binding ItemId}"/>
+                                </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                         <ListBox.ContextMenu>
