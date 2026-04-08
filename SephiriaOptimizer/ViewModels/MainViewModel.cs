@@ -277,7 +277,7 @@ public partial class MainViewModel : ObservableObject
         int index = ItemPool.IndexOf(entry);
         ItemPool[index] = newEntry;
         
-        StatusMessage = newEntry.IsPriority ? $"优先强化 활성화: {entry.DisplayName}" : $"優先强化 해제: {entry.DisplayName}";
+        StatusMessage = newEntry.IsPriority ? $"우선 강화 활성화: {entry.DisplayName}" : $"우선 강화 해제: {entry.DisplayName}";
     }
     
     /// <summary>

@@ -233,13 +233,42 @@ public abstract class GeneticAlgorithmOptimizerBase
             }
         }
         
-        // 아티팩트와 석판 분리
+        // 아티팩트와 석판 분리 (★ 우선 강화 아티펙트는 나중에 별도 처리)
         var artifacts2Place = allItems.Where(i => i.Type == ItemType.Artifact).ToList();
         var slabs2Place = allItems.Where(i => i.Type == ItemType.Slab).ToList();
         
+        // ★ 우선 강화 아티펙트 분리 (배치 순서 결정용)
+        var priorityArtifactIdsInItems = priorityArtifactIds.Count > 0
+            ? artifacts2Place.Where(a => priorityArtifactIds.Contains(a.DataId)).ToList()
+            : new List<InventoryItem>();
+        
+        // ★ 우선 강화 아티펙트를 맨 앞으로, 나머지는 레벨 순
+        var sortedArtifacts = artifacts2Place
+            .OrderByDescending(a => priorityArtifactIds.Contains(a.DataId))  // ★ 우선
+            .ThenByDescending(a => a.BaseLevel)  // 레벨 높은 순
+            .ToList();
+        
         var availableSlots = Enumerable.Range(0, individual.Slots.Length).ToList();
         
-        // 1. 석판 먼저 배치 (활성화 조건 고려)
+        // 1. 석판 먼저 배치 (활성화 조건 고려 + ★ 아티펙트 기준)
+        // ★ 아티펙트가 있으면 해당 아티펙트의 최대레벨을 기준으로 석판 배치
+        var priorityArtifacts = priorityArtifactIds.Count > 0 
+            ? artifacts2Place.Where(a => priorityArtifactIds.Contains(a.DataId)).ToList()
+            : null;
+        
+        // ★ 아티펙트가 있으면 그 중 가장 높은 최대레벨을 기준으로 버프 계산
+        int priorityMaxLevel = 0;
+        if (priorityArtifacts != null && priorityArtifacts.Count > 0)
+        {
+            priorityMaxLevel = priorityArtifacts.Max(a => 
+            {
+                if (a.DataId >= 0 && a.DataId < artifacts.Count)
+                    return artifacts[a.DataId].MaxLevel;
+                return a.BaseLevel;
+            });
+        }
+        
+        // 석판 배치 (★ 아티펙트 기준 버프 계산)
         foreach (var slabItem in slabs2Place)
         {
             if (slabItem.DataId < 0 || slabItem.DataId >= slabs.Count)
@@ -292,27 +321,29 @@ public abstract class GeneticAlgorithmOptimizerBase
             }
         }
         
-        // 2. 아티팩트 자동 배치 (버프 슬롯 우선, 레벨 높은 순)
-        FillArtifactsByBuff(individual, artifacts2Place, artifacts, slabs, availableSlots);
+        // 2. 아티팩트 자동 배치 (버프 슬롯 우선, ★ 우선 강화 아티펙트 먼저)
+        FillArtifactsByBuff(individual, sortedArtifacts, artifacts, slabs, availableSlots, priorityArtifactIds);
         
         return individual;
     }
     
     /// <summary>
-    /// 아티팩트를 버프 슬롯에 우선 배치 (레벨 높은 순)
+    /// 아티팩트를 버프 슬롯에 우선 배치 (★ 우선 강화 아티펙트 먼저)
     /// </summary>
     /// <param name="individual">인벤토리 상태</param>
     /// <param name="artifacts2Place">배치할 아티팩트 리스트</param>
     /// <param name="artifactDefs">아티펙트 정의</param>
     /// <param name="slabs">석판 정의</param>
     /// <param name="availableSlots">사용 가능한 슬롯</param>
+    /// <param name="priorityArtifactIds">우선 강화 아티펙트 ID 목록</param>
     /// <returns>IGNORE 석판이 있고 제약 아티펙트가 없는 경우 true</returns>
     protected bool FillArtifactsByBuff(
         InventoryState individual,
         List<InventoryItem> artifacts2Place,
         IReadOnlyList<Artifact> artifactDefs,
         IReadOnlyList<Slab> slabs,
-        List<int> availableSlots)
+        List<int> availableSlots,
+        List<int> priorityArtifactIds)
     {
         // 1. 버프 슬롯 계산: 각 슬롯이 받을 총 레벨 보너스
         var buffMap = new Dictionary<int, int>();
@@ -364,23 +395,28 @@ public abstract class GeneticAlgorithmOptimizerBase
         // 2. 아티팩트를 BaseLevel 내림차순으로 정렬
         var sortedArtifacts = artifacts2Place.OrderByDescending(a => a.BaseLevel).ToList();
         
-        // 3. 제약 아티펙트와 일반 아티펙트 분리
+        // 3. 제약 아티펙트, 우선 강화 아티펙트, 일반 아티펙트 분리
         var constrainedArtifacts = new List<(InventoryItem item, Artifact artifactDef)>();
-        var unconstrainedArtifacts = new List<(InventoryItem item, Artifact artifactDef)>();
+        var priorityArtifacts = new List<(InventoryItem item, Artifact artifactDef)>();
+        var normalArtifacts = new List<(InventoryItem item, Artifact artifactDef)>();
         
         foreach (var item in sortedArtifacts)
         {
             if (item.DataId >= 0 && item.DataId < artifactDefs.Count)
             {
                 var artifactDef = artifactDefs[item.DataId];
+                
+                // 순서: 제약 > 우선 강화 > 일반
                 if (artifactDef.HasConstraint)
                     constrainedArtifacts.Add((item, artifactDef));
+                else if (priorityArtifactIds.Contains(item.DataId))
+                    priorityArtifacts.Add((item, artifactDef));
                 else
-                    unconstrainedArtifacts.Add((item, artifactDef));
+                    normalArtifacts.Add((item, artifactDef));
             }
             else
             {
-                unconstrainedArtifacts.Add((item, null!));
+                normalArtifacts.Add((item, null!));
             }
         }
         
@@ -428,11 +464,24 @@ public abstract class GeneticAlgorithmOptimizerBase
                 }
             }
             
-            // 일반 아티펙트는 남은 슬롯에 배치
+            // 일반 아티펙트는 남은 슬롯에 배치 (우선 강화 → 일반 순서)
             var remainingSlots = remainingAvailableSlots.ToList();
             var buffSlots = remainingSlots.OrderByDescending(s => buffMap.GetValueOrDefault(s, 0)).ToList();
             
-            foreach (var (item, _) in unconstrainedArtifacts)
+            // 우선 강화 아티펙트 먼저 배치
+            foreach (var (item, _) in priorityArtifacts)
+            {
+                if (buffSlots.Count == 0) break;
+                
+                var slot = buffSlots[0];
+                buffSlots.RemoveAt(0);
+                
+                individual.SetItem(slot, item);
+                remainingSlots.Remove(slot);
+            }
+            
+            // 일반 아티펙트 배치
+            foreach (var (item, _) in normalArtifacts)
             {
                 if (buffSlots.Count == 0) break;
                 
@@ -461,7 +510,7 @@ public abstract class GeneticAlgorithmOptimizerBase
         {
             needAskUser = true;
             // 일반 아티펙트 배치 로직으로 진행 (IGNORE는 일반 버프처럼 사용)
-            // 제약 아티펙트 → 일반 아티펙트 순서
+            // 제약 아티펙트 → 우선 강화 → 일반 아티펙트 순서
             var remainingAvailableSlots = availableSlots.ToList();
             
             // 제약 아티팩트 배치
@@ -484,8 +533,20 @@ public abstract class GeneticAlgorithmOptimizerBase
             // 남은 슬롯을 버프 순으로 정렬
             var buffSlots2 = remainingAvailableSlots.OrderByDescending(s => buffMap.GetValueOrDefault(s, 0)).ToList();
             
+            // 우선 강화 아티펙트 먼저 배치
+            foreach (var (item, _) in priorityArtifacts)
+            {
+                if (buffSlots2.Count == 0) break;
+                
+                var slot = buffSlots2[0];
+                buffSlots2.RemoveAt(0);
+                
+                individual.SetItem(slot, item);
+                remainingAvailableSlots.Remove(slot);
+            }
+            
             // 일반 아티펙트 배치
-            foreach (var (item, _) in unconstrainedArtifacts)
+            foreach (var (item, _) in normalArtifacts)
             {
                 if (buffSlots2.Count == 0) break;
                 
@@ -513,7 +574,7 @@ public abstract class GeneticAlgorithmOptimizerBase
         // 5-3. IGNORE 없음: 기존 로직
         else if (!hasIgnoreSlab)
         {
-            // 기존 로직: 제약 아티펙트 → 일반 아티펙트
+            // 기존 로직: 제약 아티펙트 → 우선 강화 → 일반 아티펙트
             var remainingAvailableSlots = availableSlots.ToList();
             
             // 제약 아티팩트 배치
@@ -536,8 +597,20 @@ public abstract class GeneticAlgorithmOptimizerBase
             // 남은 슬롯을 버프 순으로 정렬
             var buffSlots3 = remainingAvailableSlots.OrderByDescending(s => buffMap.GetValueOrDefault(s, 0)).ToList();
             
+            // 우선 강화 아티펙트 먼저 배치
+            foreach (var (item, _) in priorityArtifacts)
+            {
+                if (buffSlots3.Count == 0) break;
+                
+                var slot = buffSlots3[0];
+                buffSlots3.RemoveAt(0);
+                
+                individual.SetItem(slot, item);
+                remainingAvailableSlots.Remove(slot);
+            }
+            
             // 일반 아티펙트 배치
-            foreach (var (item, _) in unconstrainedArtifacts)
+            foreach (var (item, _) in normalArtifacts)
             {
                 if (buffSlots3.Count == 0) break;
                 
@@ -677,7 +750,7 @@ public abstract class GeneticAlgorithmOptimizerBase
         }
         
         // 아티팩트 자동 재배치 (버프 슬롯 우선)
-        FillArtifactsByBuff(child, artifactsToPlace, artifacts, slabs, availableSlots);
+        FillArtifactsByBuff(child, artifactsToPlace, artifacts, slabs, availableSlots, new List<int>());
         
         return child;
     }
@@ -761,7 +834,7 @@ public abstract class GeneticAlgorithmOptimizerBase
             artifactDefs.Add(new Artifact(item.DataId, "더미", item.BaseLevel, false, null));
         }
         
-        FillArtifactsByBuff(individual, artifactItems, artifactDefs, slabs, availableSlots);
+        FillArtifactsByBuff(individual, artifactItems, artifactDefs, slabs, availableSlots, new List<int>());
     }
     
     /// <summary>

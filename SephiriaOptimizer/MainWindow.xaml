@@ -10,6 +10,8 @@
     <Window.Resources>
         <converters:InverseBoolConverter x:Key="InverseBoolConverter"/>
         <converters:BoolToOpacityConverter x:Key="BoolToOpacityConverter"/>
+        <converters:PriorityStarConverter x:Key="PriorityStarConverter"/>
+        <converters:PriorityForegroundConverter x:Key="PriorityForegroundConverter"/>
     </Window.Resources>
     
     <Grid Margin="10">
@@ -55,9 +57,10 @@
                                     </Grid.ColumnDefinitions>
                                     
                                     <!-- 우선 강화 표시 -->
-                                    <TextBlock Grid.Column="0" Text="★" FontSize="16" FontWeight="Bold"
-                                               Foreground="Gold" Margin="0,0,5,0"
-                                               Visibility="{Binding IsPriority, Converter={StaticResource BoolToOpacityConverter}}"/>
+                                    <TextBlock Grid.Column="0" Text="{Binding IsPriority, Converter={StaticResource PriorityStarConverter}}" 
+                                               FontSize="16" FontWeight="Bold"
+                                               Foreground="{Binding IsPriority, Converter={StaticResource PriorityForegroundConverter}}"
+                                               Margin="0,0,5,0"/>
                                     
                                     <!-- 아이템 이름 -->
                                     <TextBlock Grid.Column="1" Text="{Binding DisplayName}" VerticalAlignment="Center"/>
