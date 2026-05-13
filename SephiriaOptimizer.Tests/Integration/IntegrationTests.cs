@@ -19,7 +19,7 @@ public class IntegrationTests
         var scoreCalculator = new InventoryScoreCalculator();
         var optimizerService = new OptimizerService(scoreCalculator);
         
-        var basePath = @"C:\Users\user\OneDrive\Desktop\SephiriaAuto";
+        var basePath = TestDataHelper.FindSolutionRoot();
         var artifacts = await dataLoader.LoadArtifactsAsync(Path.Combine(basePath, "아티펙트_데이터.csv"));
         var slabs = await dataLoader.LoadSlabsAsync(Path.Combine(basePath, "석판_데이터.csv"));
         
@@ -38,11 +38,18 @@ public class IntegrationTests
         var scoreCalculator = new InventoryScoreCalculator();
         var ga = new GeneticAlgorithmOptimizer(scoreCalculator);
         
-        var basePath = @"C:\Users\user\OneDrive\Desktop\SephiriaAuto";
+        var basePath = TestDataHelper.FindSolutionRoot();
         var artifacts = await dataLoader.LoadArtifactsAsync(Path.Combine(basePath, "아티펙트_데이터.csv"));
         var slabs = await dataLoader.LoadSlabsAsync(Path.Combine(basePath, "석판_데이터.csv"));
         
         var initialState = new InventoryState(6, 4);
+        // 첫 번째 아티팩트와 석판을 초기 인벤토리에 배치
+        if (artifacts.Count > 0 && slabs.Count > 0)
+        {
+            initialState.SetItem(0, new InventoryItem(ItemType.Artifact, 0, artifacts[0].MaxLevel / 2, 0));
+            initialState.SetItem(1, new InventoryItem(ItemType.Artifact, 1, artifacts[1 % artifacts.Count].MaxLevel / 2, 0));
+            initialState.SetItem(2, new InventoryItem(ItemType.Slab, 0, 0, 0));
+        }
         
         // Act
         var result = await ga.RunAsync(
@@ -72,11 +79,19 @@ public class IntegrationTests
         var sequentialGa = new GeneticAlgorithmOptimizer(scoreCalculator);
         var parallelGa = new ParallelGeneticAlgorithmOptimizer(scoreCalculator);
         
-        var basePath = @"C:\Users\user\OneDrive\Desktop\SephiriaAuto";
+        var basePath = TestDataHelper.FindSolutionRoot();
         var artifacts = await dataLoader.LoadArtifactsAsync(Path.Combine(basePath, "아티펙트_데이터.csv"));
         var slabs = await dataLoader.LoadSlabsAsync(Path.Combine(basePath, "석판_데이터.csv"));
         
         var initialState = new InventoryState(6, 4);
+        // 초기 인벤토리에 아이템 배치 (최적화할 대상 필요)
+        if (artifacts.Count > 0 && slabs.Count > 0)
+        {
+            initialState.SetItem(0, new InventoryItem(ItemType.Artifact, 0, artifacts[0].MaxLevel / 2, 0));
+            initialState.SetItem(1, new InventoryItem(ItemType.Artifact, 2 % artifacts.Count, artifacts[2 % artifacts.Count].MaxLevel / 2, 0));
+            initialState.SetItem(2, new InventoryItem(ItemType.Slab, 0, 0, 0));
+            initialState.SetItem(3, new InventoryItem(ItemType.Artifact, 4 % artifacts.Count, artifacts[4 % artifacts.Count].MaxLevel / 2, 0));
+        }
         
         // Act - 순차 실행
         var seqResult = await sequentialGa.RunAsync(
@@ -139,7 +154,7 @@ public class IntegrationTests
         var dataLoader = new CsvDataLoader();
         var completer = new SearchCompleter();
         
-        var basePath = @"C:\Users\user\OneDrive\Desktop\SephiriaAuto";
+        var basePath = TestDataHelper.FindSolutionRoot();
         var artifacts = await dataLoader.LoadArtifactsAsync(Path.Combine(basePath, "아티펙트_데이터.csv"));
         var slabs = await dataLoader.LoadSlabsAsync(Path.Combine(basePath, "석판_데이터.csv"));
         

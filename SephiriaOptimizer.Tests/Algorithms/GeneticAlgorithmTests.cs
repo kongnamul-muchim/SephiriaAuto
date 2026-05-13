@@ -61,6 +61,10 @@ public class GeneticAlgorithmTests
         // Arrange
         var optimizer = new GeneticAlgorithmOptimizer(_calculator);
         var initialState = new InventoryState(6, 4);
+        // 초기 인벤토리에 아티팩트와 석판 추가 (최적화할 대상 필요)
+        initialState.SetItem(0, new InventoryItem(ItemType.Artifact, 0, 3, 0));
+        initialState.SetItem(1, new InventoryItem(ItemType.Artifact, 1, 2, 0));
+        initialState.SetItem(2, new InventoryItem(ItemType.Slab, 0, 0, 0));
         
         // Act
         var result = await optimizer.RunAsync(

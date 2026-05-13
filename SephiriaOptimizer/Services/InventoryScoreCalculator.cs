@@ -186,60 +186,8 @@ public class InventoryScoreCalculator : IScoreCalculator
     }
     
     /// <summary>
-    /// 석판 효과의 대상 슬롯 인덱스들을 반환
+    /// 석판 효과의 대상 슬롯 인덱스들을 반환 (SlotMath 중앙 메서드 위임)
     /// </summary>
     private static IEnumerable<int> GetTargetSlotIndices(int slotIdx, SlabEffect effect, InventoryState inventory)
-    {
-        // 특수 범위 처리 (SlabEffectCoords 사용)
-        if (effect.OffsetCol == SlabEffectCoords.AllColumn && effect.OffsetRow == 0)
-        {
-            // (ALL,0) - 같은 열 전체
-            var (col, _) = SlotMath.ToCoord(slotIdx, inventory.Width);
-            foreach (var idx in SlotMath.GetColumnIndices(col, inventory.Width, inventory.Height))
-                yield return idx;
-            yield break;
-        }
-        
-        if (effect.OffsetCol == 0 && effect.OffsetRow == SlabEffectCoords.AllRow)
-        {
-            // (0,ALL) 또는 (0,ROW_ALL) - 같은 행 전체
-            var (_, row) = SlotMath.ToCoord(slotIdx, inventory.Width);
-            foreach (var idx in SlotMath.GetRowIndices(row, inventory.Width))
-                yield return idx;
-            yield break;
-        }
-        
-        if (effect.OffsetCol == SlabEffectCoords.SpecialRowBase)
-        {
-            // TOP_ROW 또는 BOTTOM_ROW
-            if (effect.OffsetRow == 0)
-            {
-                // 최상단 행 전체
-                foreach (var idx in SlotMath.GetRowIndices(0, inventory.Width))
-                    yield return idx;
-                yield break;
-            }
-            else if (effect.OffsetRow == 1)
-            {
-                // 최하단 행 전체
-                foreach (var idx in SlotMath.GetRowIndices(inventory.Height - 1, inventory.Width))
-                    yield return idx;
-                yield break;
-            }
-        }
-        
-        if (effect.OffsetCol == SlabEffectCoords.Diagonal)
-        {
-            // DIAG_LINE_SLASH - 대각선
-            foreach (var idx in SlotMath.GetDiagonalSlashIndices(slotIdx, inventory.Width, inventory.Height))
-                yield return idx;
-            yield break;
-        }
-        
-        // 일반 상대 좌표
-        int targetIndex = SlotMath.ApplyOffset(slotIdx, effect.OffsetCol, effect.OffsetRow, inventory.Width, inventory.Height);
-        
-        if (targetIndex >= 0)
-            yield return targetIndex;
-    }
+        => SlotMath.GetTargetSlotIndices(slotIdx, effect, inventory.Width, inventory.Height);
 }

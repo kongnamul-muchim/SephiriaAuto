@@ -199,6 +199,61 @@ public static class SlotMath
     }
     
     /// <summary>
+    /// 석판 효과의 대상 슬롯 인덱스들을 반환 (중앙 집중식, 3군데 중복 제거)
+    /// </summary>
+    /// <param name="slotIdx">석판이 위치한 슬롯 인덱스</param>
+    /// <param name="effect">석판 효과</param>
+    /// <param name="width">인벤토리 너비</param>
+    /// <param name="height">인벤토리 높이</param>
+    /// <returns>영향을 받는 슬롯 인덱스들</returns>
+    public static IEnumerable<int> GetTargetSlotIndices(int slotIdx, SlabEffect effect, int width, int height)
+    {
+        if (effect.OffsetCol == SlabEffectCoords.AllColumn && effect.OffsetRow == 0)
+        {
+            var (col, _) = ToCoord(slotIdx, width);
+            foreach (var idx in GetColumnIndices(col, width, height))
+                yield return idx;
+            yield break;
+        }
+        
+        if (effect.OffsetCol == 0 && effect.OffsetRow == SlabEffectCoords.AllRow)
+        {
+            var (_, row) = ToCoord(slotIdx, width);
+            foreach (var idx in GetRowIndices(row, width))
+                yield return idx;
+            yield break;
+        }
+        
+        if (effect.OffsetCol == SlabEffectCoords.SpecialRowBase)
+        {
+            if (effect.OffsetRow == 0)
+            {
+                foreach (var idx in GetRowIndices(0, width))
+                    yield return idx;
+                yield break;
+            }
+            else if (effect.OffsetRow == 1)
+            {
+                foreach (var idx in GetRowIndices(height - 1, width))
+                    yield return idx;
+                yield break;
+            }
+        }
+        
+        if (effect.OffsetCol == SlabEffectCoords.Diagonal)
+        {
+            foreach (var idx in GetDiagonalSlashIndices(slotIdx, width, height))
+                yield return idx;
+            yield break;
+        }
+        
+        int targetIndex = ApplyOffset(slotIdx, effect.OffsetCol, effect.OffsetRow, width, height);
+        
+        if (targetIndex >= 0)
+            yield return targetIndex;
+    }
+    
+    /// <summary>
     /// 주어진 인덱스가 유효한 슬롯인지 확인
     /// </summary>
     public static bool IsValidSlot(int index, int width, int height, int[] extraSlotIndices)

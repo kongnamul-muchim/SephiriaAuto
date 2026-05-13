@@ -227,75 +227,52 @@ public class InventoryState
     }
     
     /// <summary>
-    /// 석판 효과의 대상 슬롯 인덱스들 반환
+    /// 석판 효과의 대상 슬롯 인덱스들 반환 (SlotMath 중앙 메서드 위임)
     /// </summary>
     private List<int> GetTargetSlotIndices(int slotIdx, SlabEffect effect)
-    {
-        var result = new List<int>();
-        
-        // 특수 범위 처리
-        if (effect.OffsetCol == SlabEffectCoords.AllColumn && effect.OffsetRow == 0)
-        {
-            var (col, _) = SlotMath.ToCoord(slotIdx, Width);
-            foreach (var idx in SlotMath.GetColumnIndices(col, Width, Height))
-                result.Add(idx);
-            return result;
-        }
-        
-        if (effect.OffsetCol == 0 && effect.OffsetRow == SlabEffectCoords.AllRow)
-        {
-            var (_, row) = SlotMath.ToCoord(slotIdx, Width);
-            foreach (var idx in SlotMath.GetRowIndices(row, Width))
-                result.Add(idx);
-            return result;
-        }
-        
-        if (effect.OffsetCol == SlabEffectCoords.SpecialRowBase)
-        {
-            if (effect.OffsetRow == 0)
-            {
-                foreach (var idx in SlotMath.GetRowIndices(0, Width))
-                    result.Add(idx);
-            }
-            else if (effect.OffsetRow == 1)
-            {
-                foreach (var idx in SlotMath.GetRowIndices(Height - 1, Width))
-                    result.Add(idx);
-            }
-            return result;
-        }
-        
-        if (effect.OffsetCol == SlabEffectCoords.Diagonal)
-        {
-            foreach (var idx in SlotMath.GetDiagonalSlashIndices(slotIdx, Width, Height))
-                result.Add(idx);
-            return result;
-        }
-        
-        // 일반 상대 좌표
-        int targetIndex = SlotMath.ApplyOffset(slotIdx, effect.OffsetCol, effect.OffsetRow, Width, Height);
-        if (targetIndex >= 0)
-            result.Add(targetIndex);
-        
-        return result;
-    }
+        => SlotMath.GetTargetSlotIndices(slotIdx, effect, Width, Height).ToList();
     
     /// <summary>
-    /// 인벤토리 상태 유효성 검사
+    /// 인벤토리 상태 유효성 검사 (아티팩트만)
     /// </summary>
     public bool IsValid(IReadOnlyList<Artifact> artifacts)
     {
-        // 고유 아티팩트 중복은 패널티로 처리 (완전 무효화 아님)
-        // 사용자가 의도적으로 여러 개를 풀에 추가했을 수 있음
+        // 인덱스 범위 검사
+        foreach (var slot in Slots)
+        {
+            if (slot?.IsArtifact == true)
+            {
+                if (slot.DataId < 0 || slot.DataId >= artifacts.Count)
+                    return false;
+            }
+        }
+        
+        // 고유 아티팩트 중복 검사 (완전 무효화)
+        if (HasDuplicateUniqueArtifacts(artifacts))
+            return false;
+        
         return true;
     }
     
     /// <summary>
-    /// 석판 목록을 받아서 전체 유효성 검사
+    /// 인벤토리 상태 유효성 검사 (아티팩트 + 석판)
     /// </summary>
     public bool IsValid(IReadOnlyList<Artifact> artifacts, IReadOnlyList<Slab> slabs)
     {
-        // 고유 아티팩트 중복은 패널티로 처리 (완전 무효화 아님)
+        // 아티팩트 기본 검사
+        if (!IsValid(artifacts))
+            return false;
+        
+        // 석판 인덱스 범위 검사
+        foreach (var slot in Slots)
+        {
+            if (slot?.IsSlab == true)
+            {
+                if (slot.DataId < 0 || slot.DataId >= slabs.Count)
+                    return false;
+            }
+        }
+        
         return true;
     }
     

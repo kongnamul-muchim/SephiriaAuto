@@ -133,7 +133,7 @@ public class BacktrackingOptimizer
     }
     
     /// <summary>
-    /// 순열 생성
+    /// 순열 생성 (인덱스 기반으로 중복 아이템도 올바르게 처리)
     /// </summary>
     private IEnumerable<List<(int artifactId, int level)>> GetPermutations(List<(int, int)> items, int length)
     {
@@ -146,9 +146,11 @@ public class BacktrackingOptimizer
             yield break;
         }
         
-        foreach (var item in items)
+        for (int i = 0; i < items.Count; i++)
         {
-            var remaining = items.Where(x => x != item).ToList();
+            var item = items[i];
+            // 인덱스로 제거하여 값이 같은 중복 아이템도 하나만 제거됨
+            var remaining = items.Where((_, idx) => idx != i).ToList();
             foreach (var perm in GetPermutations(remaining, length - 1))
             {
                 perm.Insert(0, item);

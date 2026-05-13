@@ -33,12 +33,14 @@ public class ArtifactTests
     public void Create_Artifact_WithConstraint()
     {
         // Arrange
+        var constraintText = "인벤토리 가장 아래 칸에 있을 때 효과 발동";
         var artifact = new Artifact(
             Id: 26,
             Name: "은접시",
             MaxLevel: 2,
             IsUnique: true,
-            Constraint: "인벤토리 가장 아래 칸에 있을 때 효과 발동"
+            Constraint: constraintText,
+            ConstraintType: Artifact.ParseConstraint(constraintText)  // ★ 명시적 파싱 필요
         );
         
         // Assert
