@@ -11,6 +11,8 @@ namespace SephiriaOptimizer.Algorithms;
 public abstract class GeneticAlgorithmOptimizerBase
 {
     protected readonly IScoreCalculator ScoreCalculator;
+    protected readonly CachedScoreCalculator CachedCalculator;
+    protected readonly InventoryStatePool StatePool = new();
 
     /// <summary>
     /// Thread-safe Random 인스턴스 (Parallel.For 등 병렬 환경에서도 안전)
@@ -33,6 +35,7 @@ public abstract class GeneticAlgorithmOptimizerBase
     protected GeneticAlgorithmOptimizerBase(IScoreCalculator scoreCalculator)
     {
         ScoreCalculator = scoreCalculator;
+        CachedCalculator = new CachedScoreCalculator(scoreCalculator);
     }
     
     /// <summary>
@@ -72,6 +75,13 @@ public abstract class GeneticAlgorithmOptimizerBase
             
             // 4. 선택 및 새 세대 생성
             var newPopulation = await CreateNextGenerationAsync(population, fitnesses, artifacts, slabs, priorityArtifactIds, cancellationToken);
+            
+            // ★ 이전 세대 객체들을 풀에 반납 (GC 부하 감소)
+            foreach (var old in population)
+            {
+                StatePool.Return(old);
+            }
+            
             population = newPopulation;
             
             // 5. 적합도 평가
@@ -91,6 +101,19 @@ public abstract class GeneticAlgorithmOptimizerBase
             else
             {
                 stallCount++;
+            }
+            
+            // ★ 다양성 체크: 95% 이상이 동일하면 재초기화 (엘리트 보존)
+            if (generation > 0 && generation % 5 == 0)
+            {
+                double diversity = CalculatePopulationDiversity(population);
+                if (diversity < 0.05 && stallCount > 5)
+                {
+                    progress?.Report($"세대 {generation + 1}: 다양성 {diversity:P1}로 조기 수렴 감지 → 재초기화");
+                    RestartPopulation(population, artifacts, slabs, bestEver);
+                    // stallCount 절반으로 리셋 (완전 리셋 방지)
+                    stallCount = Math.Max(1, stallCount / 2);
+                }
             }
             
             if (stallCount >= StallGenerationLimit)
@@ -119,7 +142,7 @@ public abstract class GeneticAlgorithmOptimizerBase
     }
     
     /// <summary>
-    /// 초기 집단 생성 (재정의 가능)
+    /// 초기 집단 생성 (재정의 가능) - ObjectPool 사용 + 그리디 시드 포함
     /// </summary>
     protected virtual Task<List<InventoryState>> InitializePopulationAsync(
         InventoryState template,
@@ -130,13 +153,92 @@ public abstract class GeneticAlgorithmOptimizerBase
     {
         var population = new List<InventoryState>(PopulationSize);
         
-        for (int i = 0; i < PopulationSize; i++)
+        // 첫 번째 개체: 그리디 최적 배치 (좋은 해 근처에서 시작)
+        population.Add(CreateGreedyIndividual(template, artifacts, slabs));
+        
+        // 나머지: 무작위
+        for (int i = 1; i < PopulationSize; i++)
         {
             var individual = CreateRandomIndividual(template, artifacts, slabs, new List<int>());
             population.Add(individual);
         }
         
         return Task.FromResult(population);
+    }
+    
+    /// <summary>
+    /// 그리디 최적 개체 생성 - 석판을 최적 위치에 배치하고 아티팩트는 버프 순으로 배치
+    /// </summary>
+    protected InventoryState CreateGreedyIndividual(
+        InventoryState template,
+        IReadOnlyList<Artifact> artifacts,
+        IReadOnlyList<Slab> slabs)
+    {
+        var individual = StatePool.Get(template.Width, template.Height);
+        
+        var allItems = new List<InventoryItem>();
+        for (int i = 0; i < template.Slots.Length; i++)
+        {
+            var item = template.Slots[i];
+            if (item != null && item.Type != ItemType.None)
+            {
+                allItems.Add(item);
+            }
+        }
+        
+        var artifacts2Place = allItems.Where(i => i.Type == ItemType.Artifact).ToList();
+        var slabs2Place = allItems.Where(i => i.Type == ItemType.Slab).ToList();
+        
+        var availableSlots = Enumerable.Range(0, individual.Slots.Length).ToList();
+        
+        // 1. 석판을 활성화 조건에 맞게 최적 위치에 배치
+        foreach (var slabItem in slabs2Place)
+        {
+            if (slabItem.DataId < 0 || slabItem.DataId >= slabs.Count)
+                continue;
+            
+            var slabData = slabs[slabItem.DataId];
+            int bestSlot = -1;
+            
+            if (slabData.HasActivationCondition)
+            {
+                // 활성화 조건을 만족하는 슬롯 중 첫 번째 선택
+                var validSlots = availableSlots.Where(slot =>
+                {
+                    foreach (var cond in slabData.ActivationConditions)
+                    {
+                        bool valid = cond.Type switch
+                        {
+                            ActivationConditionType.TopRow => SlotMath.IsTopRow(slot, individual.Width),
+                            ActivationConditionType.BottomRow => SlotMath.IsBottomRow(slot, individual.Width, individual.Height),
+                            ActivationConditionType.LeftColumn => SlotMath.IsLeftColumn(slot, individual.Width),
+                            ActivationConditionType.RightColumn => SlotMath.IsRightColumn(slot, individual.Width, individual.Height),
+                            _ => true
+                        };
+                        if (!valid) return false;
+                    }
+                    return true;
+                }).ToList();
+                
+                if (validSlots.Count > 0)
+                    bestSlot = validSlots[0];  // 첫 번째 유효한 슬롯
+            }
+            
+            if (bestSlot < 0 && availableSlots.Count > 0)
+                bestSlot = availableSlots[0];  // 첫 번째 빈 슬롯
+            
+            if (bestSlot >= 0)
+            {
+                individual.SetItem(bestSlot, new InventoryItem(ItemType.Slab, slabItem.DataId, 0, 0));
+                availableSlots.Remove(bestSlot);
+            }
+        }
+        
+        // 2. 아티팩트를 버프 순으로 자동 배치
+        var priorityIds = new List<int>();
+        FillArtifactsByBuff(individual, artifacts2Place, artifacts, slabs, availableSlots, priorityIds);
+        
+        return individual;
     }
     
     /// <summary>
@@ -189,7 +291,7 @@ public abstract class GeneticAlgorithmOptimizerBase
     }
     
     /// <summary>
-    /// 적합도 평가 (재정의 가능) - 병렬 처리
+    /// 적합도 평가 (재정의 가능) - 병렬 처리 + 캐싱
     /// </summary>
     protected virtual Task<double[]> EvaluatePopulationAsync(
         List<InventoryState> population,
@@ -202,13 +304,16 @@ public abstract class GeneticAlgorithmOptimizerBase
     {
         var fitnesses = new double[population.Count];
         
+        // 세대 전환마다 캐시 초기화 (이전 세대와 중복 적은 점 고려)
+        CachedCalculator.ResetCache();
+        
         Parallel.For(0, population.Count, new ParallelOptions 
         { 
             CancellationToken = cancellationToken,
             MaxDegreeOfParallelism = Environment.ProcessorCount
         }, i =>
         {
-            fitnesses[i] = ScoreCalculator.Calculate(population[i], artifacts, slabs);
+            fitnesses[i] = CachedCalculator.Calculate(population[i], artifacts, slabs);
         });
         
         evaluatedCount += population.Count;
@@ -229,7 +334,7 @@ public abstract class GeneticAlgorithmOptimizerBase
         IReadOnlyList<Slab> slabs,
         List<int> priorityArtifactIds)
     {
-        var individual = new InventoryState(template.Width, template.Height);
+        var individual = StatePool.Get(template.Width, template.Height);
         
         // 현재 인벤토리에서 아이템 추출
         var allItems = new List<InventoryItem>();
@@ -400,25 +505,7 @@ public abstract class GeneticAlgorithmOptimizerBase
             }
         }
         
-        // 1. 일반 아티펙트 먼저 배치 (하얀 종이의 좌우 콤보 조건을 위해 필요)
-        var allOtherArtifacts = artifacts2Place
-            .Where(i => !(i.DataId >= 0 && i.DataId < artifactDefs.Count && 
-                (artifactDefs[i.DataId].IsWhitePaper || artifactDefs[i.DataId].IsColdLock || artifactDefs[i.DataId].IsCaldrayKey)))
-            .ToList();
-        
-        foreach (var item in allOtherArtifacts)
-        {
-            var validSlots = allSlots.Where(slot => 
-                individual.GetItem(slot)?.IsEmpty == true).ToList();
-            
-            if (validSlots.Count > 0)
-            {
-                var bestSlot = validSlots.OrderByDescending(s => buffMap.GetValueOrDefault(s, 0)).First();
-                individual.SetItem(bestSlot, item);
-            }
-        }
-        
-// 2. 특수 아티펙트 배치: 하얀종이 -> 차가운 자물쇠 -> 캘세더니 열쇠
+        // 특수 아티펙트 배치: 하얀종이 -> 차가운 자물쇠 -> 캘세더니 열쇠
         var remainingSlots = allSlots.ToList();
         
         // ★ 배치 완료된 특수 아티펙트들을 artifacts2Place에서 제거하기 위해 추적
@@ -755,6 +842,86 @@ public abstract class GeneticAlgorithmOptimizerBase
     }
     
     /// <summary>
+    /// 집단 다양성 측정 (0~1, 1 = 완전 다양, 0 = 전부 동일)
+    /// 각 슬롯의 구성을 비교하여 서로 다른 개체 쌍의 비율 계산
+    /// </summary>
+    protected double CalculatePopulationDiversity(List<InventoryState> population)
+    {
+        if (population.Count <= 1) return 1.0;
+        
+        int totalPairs = 0;
+        int diffPairs = 0;
+        int sampleSize = Math.Min(population.Count, 20);  // 성능을 위해 최대 20개만 비교
+        
+        for (int i = 0; i < sampleSize; i++)
+        {
+            for (int j = i + 1; j < sampleSize; j++)
+            {
+                if (!StatesAreEqual(population[i], population[j]))
+                    diffPairs++;
+                totalPairs++;
+            }
+        }
+        
+        return totalPairs > 0 ? (double)diffPairs / totalPairs : 0;
+    }
+    
+    /// <summary>
+    /// 두 InventoryState가 동일한 구성인지 비교
+    /// </summary>
+    private static bool StatesAreEqual(InventoryState a, InventoryState b)
+    {
+        if (a.Slots.Length != b.Slots.Length)
+            return false;
+        
+        for (int i = 0; i < a.Slots.Length; i++)
+        {
+            var slotA = a.Slots[i];
+            var slotB = b.Slots[i];
+            
+            if (slotA == null && slotB == null) continue;
+            if (slotA == null || slotB == null) return false;
+            if (slotA.Type != slotB.Type) return false;
+            if (slotA.Type != ItemType.None)
+            {
+                if (slotA.DataId != slotB.DataId) return false;
+                if (slotA.Rotation != slotB.Rotation) return false;
+            }
+        }
+        
+        return true;
+    }
+    
+    /// <summary>
+    /// 조기 수렴 시 집단 재초기화 (최고 개체는 보존)
+    /// </summary>
+    protected void RestartPopulation(
+        List<InventoryState> population,
+        IReadOnlyList<Artifact> artifacts,
+        IReadOnlyList<Slab> slabs,
+        InventoryState bestEver)
+    {
+        // 최고 개체 보존
+        var bestClone = bestEver.Clone();
+        
+        // 기존 개체들을 풀에 반납
+        foreach (var ind in population)
+        {
+            StatePool.Return(ind);
+        }
+        population.Clear();
+        
+        // 첫 번째: 최고 개체
+        population.Add(bestClone);
+        
+        // 나머지: 무작위 재생성
+        for (int i = 1; i < PopulationSize; i++)
+        {
+            population.Add(CreateRandomIndividual(bestEver, artifacts, slabs, new List<int>()));
+        }
+    }
+    
+    /// <summary>
     /// 엘리트 선택
     /// </summary>
     protected List<int> GetEliteIndices(double[] fitnesses, int count)
@@ -783,7 +950,7 @@ public abstract class GeneticAlgorithmOptimizerBase
     /// </summary>
     protected virtual InventoryState Crossover(InventoryState parent1, InventoryState parent2, IReadOnlyList<Artifact> artifacts, IReadOnlyList<Slab> slabs)
     {
-        var child = new InventoryState(parent1.Width, parent1.Height);
+        var child = StatePool.Get(parent1.Width, parent1.Height);
         
         // 부모에서 석판 추출 (DataId 기준으로 매칭)
         var parent1Slabs = new List<(int SlotIndex, InventoryItem Item)>();
@@ -923,6 +1090,23 @@ public abstract class GeneticAlgorithmOptimizerBase
                             individual.SetItem(newSlot, slabInventoryItem);
                         }
                     }
+                }
+            }
+        }
+        
+        // 3. 두 석판 위치 스왑 (5% 확률) - 다양성 증가
+        if (slabIndices.Count >= 2 && Random.NextDouble() < 0.05)
+        {
+            var idx1 = slabIndices[Random.Next(slabIndices.Count)];
+            var idx2 = slabIndices[Random.Next(slabIndices.Count)];
+            if (idx1 != idx2)
+            {
+                var item1 = individual.Slots[idx1];
+                var item2 = individual.Slots[idx2];
+                if (item1?.IsSlab == true && item2?.IsSlab == true)
+                {
+                    individual.SetItem(idx1, item2);
+                    individual.SetItem(idx2, item1);
                 }
             }
         }

@@ -280,4 +280,16 @@ public class InventoryState
     /// 딥 복사
     /// </summary>
     public InventoryState Clone() => new(this);
+    
+    /// <summary>
+    /// 객체 풀 재사용을 위한 초기화 (크기 유지, 모든 슬롯 비우기)
+    /// </summary>
+    public void Clear()
+    {
+        for (int i = 0; i < Slots.Length; i++)
+        {
+            Slots[i] = InventoryItem.Empty;
+        }
+        SlabSlotIndices.Clear();
+    }
 }

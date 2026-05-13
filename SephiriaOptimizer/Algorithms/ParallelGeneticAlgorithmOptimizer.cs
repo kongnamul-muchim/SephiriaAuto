@@ -22,7 +22,7 @@ public class ParallelGeneticAlgorithmOptimizer : GeneticAlgorithmOptimizerBase
     }
     
     /// <summary>
-    /// 병렬 적합도 평가
+    /// 병렬 적합도 평가 + 캐싱
     /// </summary>
     protected override Task<double[]> EvaluatePopulationAsync(
         List<InventoryState> population,
@@ -35,6 +35,9 @@ public class ParallelGeneticAlgorithmOptimizer : GeneticAlgorithmOptimizerBase
     {
         var fitnesses = new double[population.Count];
         int localCount = 0;
+        
+        // 세대 전환마다 캐시 초기화
+        CachedCalculator.ResetCache();
         
         var options = new ParallelOptions
         {
@@ -50,7 +53,7 @@ public class ParallelGeneticAlgorithmOptimizer : GeneticAlgorithmOptimizerBase
             }
             else
             {
-                fitnesses[i] = ScoreCalculator.Calculate(population[i], artifacts, slabs);
+                fitnesses[i] = CachedCalculator.Calculate(population[i], artifacts, slabs);
             }
             
             Interlocked.Increment(ref localCount);
