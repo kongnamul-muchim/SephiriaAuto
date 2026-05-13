@@ -3,7 +3,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:converters="clr-namespace:SephiriaOptimizer.Converters">
     <Application.Resources>
-        <converters:InverseBoolConverter x:Key="InverseBoolConverter"/>
-        <converters:BoolToOpacityConverter x:Key="BoolToOpacityConverter"/>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Styles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <converters:InverseBoolConverter x:Key="InverseBoolConverter"/>
+            <converters:BoolToOpacityConverter x:Key="BoolToOpacityConverter"/>
+            <converters:PriorityStarConverter x:Key="PriorityStarConverter"/>
+            <converters:PriorityForegroundConverter x:Key="PriorityForegroundConverter"/>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>
