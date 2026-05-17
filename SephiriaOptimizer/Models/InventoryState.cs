@@ -216,7 +216,8 @@ public class InventoryState
                 if (effect.IsIgnore)
                 {
                     // 이 IGNORE 효과가 이 아티팩트에 적용되는지 확인
-                    var targetIndices = GetTargetSlotIndices(slabIdx, effect);
+                    int rotation = Slots[slabIdx]?.Rotation ?? 0;
+                    var targetIndices = SlotMath.GetTargetSlotIndices(slabIdx, effect, Width, Height, rotation).ToList();
                     if (targetIndices.Contains(slotIdx))
                         return true; // 제약 무시 가능
                 }
@@ -227,7 +228,7 @@ public class InventoryState
     }
     
     /// <summary>
-    /// 석판 효과의 대상 슬롯 인덱스들 반환 (SlotMath 중앙 메서드 위임, 회전 적용)
+    /// 인벤토리 상태 유효성 검사 (아티팩트 + 석판)
     /// </summary>
     private List<int> GetTargetSlotIndices(int slotIdx, SlabEffect effect)
     {

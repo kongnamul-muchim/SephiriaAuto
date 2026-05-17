@@ -601,7 +601,8 @@ public partial class MainViewModel : ObservableObject
             {
                 if (effect.IsIgnore) continue;
                 
-                var targetIndices = GetTargetSlotIndices(slotIdx, effect, state);
+                int rotation = state.Slots[slotIdx]?.Rotation ?? 0;
+                var targetIndices = SlotMath.GetTargetSlotIndices(slotIdx, effect, state.Width, state.Height, rotation);
                 foreach (var targetIndex in targetIndices)
                 {
                     if (!result.ContainsKey(targetIndex)) continue;
@@ -621,14 +622,6 @@ public partial class MainViewModel : ObservableObject
         return result;
     }
     
-    /// <summary>
-    /// 석판 효과의 대상 슬롯 인덱스들 반환 (UI 표시용)
-    /// </summary>
-    private static IEnumerable<int> GetTargetSlotIndices(int slotIdx, SlabEffect effect, InventoryState inventory)
-    {
-        int rotation = inventory.Slots[slotIdx]?.Rotation ?? 0;
-        return SlotMath.GetTargetSlotIndices(slotIdx, effect, inventory.Width, inventory.Height, rotation);
-    }
 }
 
 /// <summary>

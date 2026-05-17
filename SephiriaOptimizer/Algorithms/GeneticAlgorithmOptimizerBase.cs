@@ -481,9 +481,11 @@ public abstract class GeneticAlgorithmOptimizerBase
             
             foreach (var effect in slabData.EffectMap)
             {
+                int rotation = individual.Slots[slabIndex]?.Rotation ?? 0;
+                
                 if (effect.IsIgnore)
                 {
-                    var targetIndices = GetTargetSlotIndices(slabIndex, effect, individual);
+                    var targetIndices = SlotMath.GetTargetSlotIndices(slabIndex, effect, individual.Width, individual.Height, rotation);
                     foreach (var targetIndex in targetIndices)
                     {
                         if (allSlots.Contains(targetIndex))
@@ -493,7 +495,7 @@ public abstract class GeneticAlgorithmOptimizerBase
                 }
                 
                 // ★ 음수 효과도 버프 맵에 포함 (레벨 감소 위치 회피)
-                var targetIndices2 = GetTargetSlotIndices(slabIndex, effect, individual);
+                var targetIndices2 = SlotMath.GetTargetSlotIndices(slabIndex, effect, individual.Width, individual.Height, rotation);
                 foreach (var targetIndex in targetIndices2)
                 {
                     if (buffMap.ContainsKey(targetIndex))
@@ -663,10 +665,12 @@ public abstract class GeneticAlgorithmOptimizerBase
             
             foreach (var effect in slabData.EffectMap)
             {
+                int rotation = individual.Slots[slabIndex]?.Rotation ?? 0;
+                
                 // IGNORE 효과 추적
                 if (effect.IsIgnore)
                 {
-                    var targetIndices = GetTargetSlotIndices(slabIndex, effect, individual);
+                    var targetIndices = SlotMath.GetTargetSlotIndices(slabIndex, effect, individual.Width, individual.Height, rotation);
                     foreach (var targetIndex in targetIndices)
                     {
                         if (remainingSlots.Contains(targetIndex))
@@ -676,7 +680,7 @@ public abstract class GeneticAlgorithmOptimizerBase
                 }
                 
                 // ★ 음수 효과도 버프 맵에 포함 (레벨 감소 위치 회피)
-                var targetIndices2 = GetTargetSlotIndices(slabIndex, effect, individual);
+                var targetIndices2 = SlotMath.GetTargetSlotIndices(slabIndex, effect, individual.Width, individual.Height, rotation);
                 foreach (var targetIndex in targetIndices2)
                 {
                     if (buffMap.ContainsKey(targetIndex))
@@ -1135,14 +1139,5 @@ public abstract class GeneticAlgorithmOptimizerBase
         
         // ★ 더미가 아닌 실제 artifacts 사용 (IsCaldrayKey, IsWhitePaper 등 확인 위해)
         FillArtifactsByBuff(individual, artifactItems, artifacts, slabs, availableSlots, new List<int>());
-    }
-    
-    /// <summary>
-    /// 석판 효과의 대상 슬롯 인덱스들을 반환 (SlotMath 중앙 메서드 위임, 회전 적용)
-    /// </summary>
-    private static IEnumerable<int> GetTargetSlotIndices(int slotIdx, SlabEffect effect, InventoryState inventory)
-    {
-        int rotation = inventory.Slots[slotIdx]?.Rotation ?? 0;
-        return SlotMath.GetTargetSlotIndices(slotIdx, effect, inventory.Width, inventory.Height, rotation);
     }
 }

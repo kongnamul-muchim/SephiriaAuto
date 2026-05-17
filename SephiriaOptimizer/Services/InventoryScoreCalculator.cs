@@ -128,7 +128,8 @@ public class InventoryScoreCalculator : IScoreCalculator
             // 석판 효과 적용
             foreach (var effect in slabData.EffectMap)
             {
-                var targetIndices = GetTargetSlotIndices(slotIdx, effect, inventory);
+                int rotation = inventory.Slots[slotIdx]?.Rotation ?? 0;
+                var targetIndices = SlotMath.GetTargetSlotIndices(slotIdx, effect, inventory.Width, inventory.Height, rotation);
                 
                 foreach (var targetIndex in targetIndices)
                 {
@@ -216,12 +217,4 @@ public class InventoryScoreCalculator : IScoreCalculator
         return level * BaseScorePerLevel;
     }
     
-    /// <summary>
-    /// 석판 효과의 대상 슬롯 인덱스들을 반환 (SlotMath 중앙 메서드 위임, 회전 적용)
-    /// </summary>
-    private static IEnumerable<int> GetTargetSlotIndices(int slotIdx, SlabEffect effect, InventoryState inventory)
-    {
-        int rotation = inventory.Slots[slotIdx]?.Rotation ?? 0;
-        return SlotMath.GetTargetSlotIndices(slotIdx, effect, inventory.Width, inventory.Height, rotation);
-    }
 }
