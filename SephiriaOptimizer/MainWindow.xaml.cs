@@ -76,11 +76,6 @@ public partial class MainWindow : Window
         _viewModel.ResizeSlots(total);
     }
     
-    private void ItemList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
-    {
-        // 컨텍스트 메뉴 열기 이벤트
-    }
-    
     private void RemoveMenuItem_Click(object sender, RoutedEventArgs e)
     {
         // 아이템 풀에서 제거
@@ -111,21 +106,6 @@ public partial class MainWindow : Window
         if (sender is Button button && button.Tag is int itemId)
         {
             _viewModel.TogglePriority(itemId);
-        }
-    }
-    
-    private void ComboBox_SelectionChanged(object sender, RoutedEventArgs e)
-    {
-        if (sender is ComboBox comboBox && comboBox.Tag is int itemId)
-        {
-            var selectedCombo = comboBox.SelectedItem as ComboBoxItem;
-            var comboValue = selectedCombo?.Content?.ToString();
-            
-            // 빈 문자열이면 null로 처리
-            if (string.IsNullOrEmpty(comboValue))
-                comboValue = null;
-            
-            _viewModel.SetCombo(itemId, comboValue);
         }
     }
     

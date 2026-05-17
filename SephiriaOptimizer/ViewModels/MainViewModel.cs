@@ -44,7 +44,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>
     /// 슬롯 수 텍스트 (UI 바인딩용)
     /// </summary>
-    public string SlotCountText => $"{24 + ExtraSlots} 칸";
+    public string SlotCountText => $"{InventoryConstants.DefaultSlots + ExtraSlots} 칸";
     
     /// <summary>
     /// 인벤토리 슬롯 목록 (UI 바인딩용)
@@ -84,10 +84,9 @@ public partial class MainViewModel : ObservableObject
         try
         {
             // 인벤토리 상태 생성 (6열)
-            int totalSlots = 24 + ExtraSlots;
-            int cols = 6;
-            int rows = (totalSlots + cols - 1) / cols;
-            var state = new InventoryState(cols, rows);
+            int totalSlots = InventoryConstants.DefaultSlots + ExtraSlots;
+            int rows = (totalSlots + InventoryConstants.DefaultCols - 1) / InventoryConstants.DefaultCols;
+            var state = new InventoryState(InventoryConstants.DefaultCols, rows);
 
             // 우선 강화 아티팩트 ID 목록
             var priorityIds = new List<int>();
@@ -173,9 +172,8 @@ public partial class MainViewModel : ObservableObject
     public void InitializeSlots(int count)
     {
         // 6열 기준으로 그리드 칸수 계산
-        int cols = 6;
-        int rows = (count + cols - 1) / cols;  // 올림 나눗셈
-        int gridSlots = cols * rows;  // 실제 그리드 칸수
+        int rows = (count + InventoryConstants.DefaultCols - 1) / InventoryConstants.DefaultCols;  // 올림 나눗셈
+        int gridSlots = InventoryConstants.DefaultCols * rows;  // 실제 그리드 칸수
         
         // 기존 슬롯 재사용 - Clear/Add 대신 내용만 초기화
         if (InventorySlots.Count == gridSlots)
@@ -216,9 +214,8 @@ public partial class MainViewModel : ObservableObject
     public void ResizeSlots(int totalSlots)
     {
         // 항상 6열 기준으로 행 계산
-        int cols = 6;
-        int rows = (totalSlots + cols - 1) / cols;  // 올림 나눗셈
-        int gridSlots = cols * rows;  // 실제 그리드 칸수 (예: 25 → 30)
+        int rows = (totalSlots + InventoryConstants.DefaultCols - 1) / InventoryConstants.DefaultCols;  // 올림 나눗셈
+        int gridSlots = InventoryConstants.DefaultCols * rows;  // 실제 그리드 칸수 (예: 25 → 30)
         
         if (InventorySlots.Count == gridSlots)
         {
@@ -257,7 +254,7 @@ public partial class MainViewModel : ObservableObject
     partial void OnExtraSlotsChanged(int value)
     {
         // 슬롯 크기 조정
-        int totalSlots = 24 + value;
+        int totalSlots = InventoryConstants.DefaultSlots + value;
         ResizeSlots(totalSlots);
         OnPropertyChanged(nameof(SlotCountText));  // 슬롯 수 텍스트 업데이트
     }
@@ -467,10 +464,9 @@ public partial class MainViewModel : ObservableObject
     public void UpdateInventorySlots(InventoryState state)
     {
         // 사용자 설정 칸수 기준으로 그리드 크기 조정 (state.Slots.Length가 더 클 수 있음)
-        int userSlots = 24 + ExtraSlots;
-        int cols = 6;
-        int rows = (state.Slots.Length + cols - 1) / cols;  // state 기준으로 행 계산
-        int gridSlots = cols * rows;
+        int userSlots = InventoryConstants.DefaultSlots + ExtraSlots;
+        int rows = (state.Slots.Length + InventoryConstants.DefaultCols - 1) / InventoryConstants.DefaultCols;  // state 기준으로 행 계산
+        int gridSlots = InventoryConstants.DefaultCols * rows;
         
         // 그리드 크기 조정
         if (InventorySlots.Count != gridSlots)
