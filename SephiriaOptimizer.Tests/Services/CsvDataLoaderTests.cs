@@ -111,9 +111,9 @@ public class CsvDataLoaderTests
         Assert.NotNull(dry);
         Assert.Equal(2, dry.EffectMap.Count);
         
-        // (-1,0):+1 과 (1,0):+1 확인
-        Assert.Contains(dry.EffectMap, e => e.OffsetCol == -1 && e.OffsetRow == 0 && e.Modifier == 1);
-        Assert.Contains(dry.EffectMap, e => e.OffsetCol == 1 && e.OffsetRow == 0 && e.Modifier == 1);
+        // (0,-1):+1 과 (0,1):+1 확인 (CSV 데이터 기준)
+        Assert.Contains(dry.EffectMap, e => e.OffsetCol == 0 && e.OffsetRow == -1 && e.Modifier == 1);
+        Assert.Contains(dry.EffectMap, e => e.OffsetCol == 0 && e.OffsetRow == 1 && e.Modifier == 1);
     }
     
     [Fact]

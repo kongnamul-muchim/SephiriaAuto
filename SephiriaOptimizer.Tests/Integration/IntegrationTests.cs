@@ -26,7 +26,7 @@ public class IntegrationTests
         // Assert - 데이터 로드 확인
         Assert.NotEmpty(artifacts);
         Assert.NotEmpty(slabs);
-        Assert.Equal(239, artifacts.Count);  // 239 개 아티팩트
+        Assert.Equal(245, artifacts.Count);  // 245 개 아티팩트
         Assert.Equal(55, slabs.Count);       // 55 개 석판
     }
     

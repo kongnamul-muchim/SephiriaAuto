@@ -211,7 +211,9 @@ public class InventoryScoreCalculatorTests
         var breakdown = _calculator.CalculateWithBreakdown(inventory, _artifacts, slabWithNegative);
         
         // Assert
-        // 레벨이 -3 이 되지 않고 0 으로 클램핑됨
-        Assert.Equal(0, breakdown.SlotDetails[0].ModifiedLevel);
+        // 레벨 2 + (-5) = -3 → 비활성화 (ModifiedLevel이 음수 = 비활성화 상태)
+        Assert.Equal(-3, breakdown.SlotDetails[0].ModifiedLevel);
+        // 비활성화된 아티팩트는 최종 점수에서 제외
+        Assert.Equal(0, breakdown.TotalScore);
     }
 }
