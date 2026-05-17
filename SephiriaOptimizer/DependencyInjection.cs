@@ -20,6 +20,7 @@ public static class DependencyInjection
         // ── Services (싱글톤: 상태 공유 or 인스턴스 하나로 충분) ──
         services.AddSingleton<IScoreCalculator, InventoryScoreCalculator>();
         services.AddSingleton<IDataLoader, CsvDataLoader>();
+        services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<SearchCompleter>();
         
         // ── Optimizer (Scoped: 요청마다 새 인스턴스, 상태 없음) ──

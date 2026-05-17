@@ -16,6 +16,7 @@ public partial class SearchViewModel : ObservableObject
 {
     private readonly SearchCompleter _completer;
     private readonly IDataLoader _dataLoader;
+    private readonly IDialogService _dialogService;
     
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -68,10 +69,11 @@ public partial class SearchViewModel : ObservableObject
     /// </summary>
     public event EventHandler<InventoryItemAddedEventArgs>? ItemAdded;
     
-    public SearchViewModel(IDataLoader dataLoader, SearchCompleter completer)
+    public SearchViewModel(IDataLoader dataLoader, SearchCompleter completer, IDialogService dialogService)
     {
         _dataLoader = dataLoader;
         _completer = completer;
+        _dialogService = dialogService;
     }
     
     /// <summary>
@@ -87,25 +89,17 @@ public partial class SearchViewModel : ObservableObject
         // 파일 존재 확인
         if (!File.Exists(artifactsPath))
         {
-            MessageBox.Show(
+            _dialogService.ShowError(
                 $"아티팩트 데이터를 찾을 수 없습니다:\n{artifactsPath}\n\n" +
-                $"실행 파일과 같은 폴더에 '아티펙트_데이터.csv'가 있어야 합니다.",
-                "오류",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error
-            );
+                $"실행 파일과 같은 폴더에 '아티펙트_데이터.csv'가 있어야 합니다.");
             return;
         }
         
         if (!File.Exists(slabsPath))
         {
-            MessageBox.Show(
+            _dialogService.ShowError(
                 $"석판 데이터를 찾을 수 없습니다:\n{slabsPath}\n\n" +
-                $"실행 파일과 같은 폴더에 '석판_데이터.csv'가 있어야 합니다.",
-                "오류",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error
-            );
+                $"실행 파일과 같은 폴더에 '석판_데이터.csv'가 있어야 합니다.");
             return;
         }
         
@@ -116,7 +110,7 @@ public partial class SearchViewModel : ObservableObject
         _completer.BuildArtifactIndex(Artifacts);
         _completer.BuildSlabIndex(Slabs);
         
-        MessageBox.Show($"데이터 로드 완료:\n아티팩트 {Artifacts.Count}개\n석판 {Slabs.Count}개", "알림", MessageBoxButton.OK, MessageBoxImage.Information);
+        _dialogService.ShowInfo($"데이터 로드 완료:\n아티팩트 {Artifacts.Count}개\n석판 {Slabs.Count}개");
     }
     
     partial void OnSearchTextChanged(string value)
