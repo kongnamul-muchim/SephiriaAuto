@@ -42,6 +42,23 @@ public partial class SearchViewModel : ObservableObject
     private List<Slab> _slabs = new();
     
     /// <summary>
+    /// 선택 가능한 콤보 목록 (하얀 종이, 캘세더니 열쇠용)
+    /// </summary>
+    [ObservableProperty]
+    private List<string> _comboOptions = new()
+    {
+        "견고", "잉걸불", "빙하", "마법공학", "수호", "정밀", "동료",
+        "아카데미", "태양검", "원소", "그림자", "바람노래", "신비",
+        "호수", "먹구름", "행성", "얼음무구", "저주"
+    };
+    
+    /// <summary>
+    /// 현재 선택된 콤보 (드롭다운용)
+    /// </summary>
+    [ObservableProperty]
+    private string? _selectedCombo;
+    
+    /// <summary>
     /// SearchCompleter 접근용 (SearchBox 에서 사용)
     /// </summary>
     public SearchCompleter SearchCompleter => _completer;
@@ -168,17 +185,21 @@ public partial class SearchViewModel : ObservableObject
     /// <summary>
     /// 데이터에서 직접 항목 추가
     /// </summary>
-    public void AddItemFromData(object data)
+    public void AddItemFromData(object data, string? combo = null)
     {
         InventoryItem? item = null;
         
         if (data is Artifact artifact)
         {
+            // 하얀 종이나 캘세더니 열쇠가 아니면 콤보 무시
+            var userCombo = (artifact.IsWhitePaper || artifact.IsCaldrayKey) ? combo : null;
+            
             item = new InventoryItem(
                 Type: ItemType.Artifact,
                 DataId: artifact.Id,
                 BaseLevel: 0,
-                Rotation: 0
+                Rotation: 0,
+                UserCombo: userCombo
             );
         }
         else if (data is Slab slab)
@@ -213,9 +234,11 @@ public partial class SearchViewModel : ObservableObject
 public class InventoryItemAddedEventArgs : EventArgs
 {
     public InventoryItem Item { get; }
+    public string? Combo { get; }
     
-    public InventoryItemAddedEventArgs(InventoryItem item)
+    public InventoryItemAddedEventArgs(InventoryItem item, string? combo = null)
     {
         Item = item;
+        Combo = combo;
     }
 }

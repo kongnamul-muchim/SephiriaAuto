@@ -136,6 +136,11 @@ public class InventoryScoreCalculator : IScoreCalculator
                         continue;  // 아티팩트가 없는 슬롯은 무시
                     
                     var detail = slotDetails[targetIndex];
+                    
+                    // ★ 비활성화된 아티팩트(ModifiedLevel < 0)는 더 이상 효과를 받지 않음
+                    if (detail.ModifiedLevel < 0)
+                        continue;
+                    
                     var artifact = artifacts[detail.ArtifactId];
                     
                     // 레벨 보정 계산 (IGNORE 효과 처리)
@@ -146,17 +151,35 @@ public class InventoryScoreCalculator : IScoreCalculator
                         continue;
                     }
                     
-                    int newLevel = Math.Clamp(detail.ModifiedLevel + effect.Modifier, 0, artifact.MaxLevel);
-                    int levelDelta = newLevel - detail.ModifiedLevel;
+                    // ★ 비활성화 로직: 새 레벨이 0 미만이면 ModifiedLevel을 음수로 설정하여 비활성화 상태로 표시
+                    int newLevel = detail.ModifiedLevel + effect.Modifier;
                     
-                    if (levelDelta != 0)
+                    // ★ 실제 표시용 레벨 (0 미만은 0으로 클램프, MaxLevel도 적용)
+                    int displayLevel = Math.Clamp(newLevel, 0, artifact.MaxLevel);
+                    
+                    // ★ newLevel과 displayLevel이 다르면 비활성화 발생 (음수) 또는 MaxLevel 초과
+                    if (newLevel < 0 || newLevel > artifact.MaxLevel || displayLevel != detail.ModifiedLevel)
                     {
-                        double bonus = GetArtifactEffect(artifact, newLevel) - GetArtifactEffect(artifact, detail.ModifiedLevel);
+                        double bonus;
+                        if (newLevel < 0)
+                        {
+                            // ★ 비활성화: 기존 점수 전액 삭감 (ModifiedLevel 음수로 설정)
+                            bonus = -GetArtifactEffect(artifact, detail.ModifiedLevel);
+                        }
+                        else
+                        {
+                            // 일반 레벨 변동
+                            bonus = GetArtifactEffect(artifact, displayLevel) - GetArtifactEffect(artifact, detail.ModifiedLevel);
+                        }
+                        
                         slabBonusScore += bonus;
+                        
+                        // ★ newLevel이 음수면 그대로 저장 (비활성화 마커), 아니면 displayLevel 저장
+                        int finalLevel = newLevel < 0 ? newLevel : displayLevel;
                         
                         slotDetails[targetIndex] = detail with
                         {
-                            ModifiedLevel = newLevel,
+                            ModifiedLevel = finalLevel,
                             SlabBonus = detail.SlabBonus + bonus
                         };
                     }
@@ -164,7 +187,15 @@ public class InventoryScoreCalculator : IScoreCalculator
             }
         }
         
-        double totalScore = artifactBaseScore + slabBonusScore - constraintPenalty;
+        // ★ 최종 점수 계산: 비활성화된(ModifiedLevel < 0) 아티팩트는 점수 0, 제약 페널티도 없음
+        double totalScore = 0;
+        foreach (var detail in slotDetails.Values)
+        {
+            if (detail.ModifiedLevel >= 0)
+                totalScore += detail.BaseScore + detail.SlabBonus;
+            // ModifiedLevel < 0: 비활성화 - 점수 0, 제약 페널티도 없음
+        }
+        totalScore -= constraintPenalty;  // ★ 비활성화되지 않은 아티팩트의 제약 페널티만 적용
         
         return new ScoreBreakdown(
             TotalScore: totalScore,
@@ -186,8 +217,11 @@ public class InventoryScoreCalculator : IScoreCalculator
     }
     
     /// <summary>
-    /// 석판 효과의 대상 슬롯 인덱스들을 반환 (SlotMath 중앙 메서드 위임)
+    /// 석판 효과의 대상 슬롯 인덱스들을 반환 (SlotMath 중앙 메서드 위임, 회전 적용)
     /// </summary>
     private static IEnumerable<int> GetTargetSlotIndices(int slotIdx, SlabEffect effect, InventoryState inventory)
-        => SlotMath.GetTargetSlotIndices(slotIdx, effect, inventory.Width, inventory.Height);
+    {
+        int rotation = inventory.Slots[slotIdx]?.Rotation ?? 0;
+        return SlotMath.GetTargetSlotIndices(slotIdx, effect, inventory.Width, inventory.Height, rotation);
+    }
 }

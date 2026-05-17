@@ -60,13 +60,17 @@ public class CsvDataLoader : IDataLoader
             // 제약 조건 파싱
             var constraintType = Artifact.ParseConstraint(constraint);
             
+            // 콤보 필드 파싱 (5번째 컬럼, 쉼표로 구분된 복수 콤보)
+            var combo = ParseCombo(parts.Count > 4 ? parts[4].Trim() : null);
+            
             artifacts.Add(new Artifact(
                 Id: artifacts.Count,
                 Name: name,
                 MaxLevel: maxLevel,
                 IsUnique: isUnique,
                 Constraint: constraint,
-                ConstraintType: constraintType
+                ConstraintType: constraintType,
+                Combo: combo
             ));
         }
         
@@ -288,6 +292,28 @@ public class CsvDataLoader : IDataLoader
         }
         
         return null;
+    }
+    
+    /// <summary>
+    /// 콤보 필드 파싱 (쉼표로 구분된 복수 콤보)
+    /// 예: "동료,마법공학" -> ["동료", "마법공학"]
+    /// </summary>
+    private static List<string>? ParseCombo(string? comboStr)
+    {
+        if (string.IsNullOrEmpty(comboStr))
+            return null;
+        
+        // NONE이면 null 반환
+        if (comboStr.ToUpper() == "NONE")
+            return null;
+        
+        // 쉼표로 구분
+        var combos = comboStr.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(c => c.Trim())
+            .Where(c => !string.IsNullOrEmpty(c))
+            .ToList();
+        
+        return combos.Count > 0 ? combos : null;
     }
     
     /// <summary>

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using SephiriaOptimizer.Models;
 using SephiriaOptimizer.Services;
+using SephiriaOptimizer.Utils;
 using SephiriaOptimizer.ViewModels;
 
 namespace SephiriaOptimizer;
@@ -11,20 +12,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
     
     
-    private void Log(string message)
-    {
-        try
-        {
-            var logPath = System.IO.Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory,
-                "debug.log");
-            System.IO.File.AppendAllText(logPath, $"[{System.DateTime.Now:HH:mm:ss}] {message}\n");
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Log failed: {ex.Message}");
-        }
-    }
+    private void Log(string message) => Logger.Info(message);
 
     public MainWindow(MainViewModel viewModel)
     {
@@ -123,6 +111,21 @@ public partial class MainWindow : Window
         if (sender is Button button && button.Tag is int itemId)
         {
             _viewModel.TogglePriority(itemId);
+        }
+    }
+    
+    private void ComboBox_SelectionChanged(object sender, RoutedEventArgs e)
+    {
+        if (sender is ComboBox comboBox && comboBox.Tag is int itemId)
+        {
+            var selectedCombo = comboBox.SelectedItem as ComboBoxItem;
+            var comboValue = selectedCombo?.Content?.ToString();
+            
+            // 빈 문자열이면 null로 처리
+            if (string.IsNullOrEmpty(comboValue))
+                comboValue = null;
+            
+            _viewModel.SetCombo(itemId, comboValue);
         }
     }
     

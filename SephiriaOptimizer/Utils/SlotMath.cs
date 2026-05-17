@@ -206,8 +206,12 @@ public static class SlotMath
     /// <param name="width">인벤토리 너비</param>
     /// <param name="height">인벤토리 높이</param>
     /// <returns>영향을 받는 슬롯 인덱스들</returns>
-    public static IEnumerable<int> GetTargetSlotIndices(int slotIdx, SlabEffect effect, int width, int height)
+    public static IEnumerable<int> GetTargetSlotIndices(int slotIdx, SlabEffect effect, int width, int height, int rotation = 0)
     {
+        // 회전 적용 (0=기본, 1=90, 2=180, 3=270)
+        if (rotation != 0)
+            effect = RotateEffect(effect, rotation);
+        
         if (effect.OffsetCol == SlabEffectCoords.AllColumn && effect.OffsetRow == 0)
         {
             var (col, _) = ToCoord(slotIdx, width);
@@ -251,6 +255,49 @@ public static class SlotMath
         
         if (targetIndex >= 0)
             yield return targetIndex;
+    }
+    
+    /// <summary>
+    /// 석판 효과 좌표에 회전 적용
+    /// 0=0도, 1=90도, 2=180도, 3=270도 (시계방향)
+    /// </summary>
+    private static SlabEffect RotateEffect(SlabEffect effect, int rotation)
+    {
+        if (rotation == 0) return effect;
+        
+        int col = effect.OffsetCol;
+        int row = effect.OffsetRow;
+        bool isSpecial = effect.IsSpecialRange;
+        
+        // 특수 범위 회전 처리
+        if (isSpecial)
+        {
+            // (ALL, 0) 열전체 ↔ (0, ALL) 행전체
+            if (col == SlabEffectCoords.AllColumn && row == 0)
+            {
+                if (rotation == 1 || rotation == 3)
+                    return new SlabEffect(0, SlabEffectCoords.AllRow, effect.Modifier, effect.IsIgnore);
+            }
+            if (col == 0 && row == SlabEffectCoords.AllRow)
+            {
+                if (rotation == 1 || rotation == 3)
+                    return new SlabEffect(SlabEffectCoords.AllColumn, 0, effect.Modifier, effect.IsIgnore);
+            }
+            // TOP_ROW / BOTTOM_ROW — 회전 시 절대 위치 유지 또는 변경?
+            // 일단 회전 불가 석판에서만 사용되므로 그냥 반환
+            return effect;
+        }
+        
+        // 일반 좌표 회전: 시계방향 90도 = (col, row) → (-row, col)
+        (int newCol, int newRow) = rotation switch
+        {
+            1 => (-row, col),   // 90 CW
+            2 => (-col, -row),  // 180
+            3 => (row, -col),   // 270 CW
+            _ => (col, row)
+        };
+        
+        return new SlabEffect(newCol, newRow, effect.Modifier, effect.IsIgnore);
     }
     
     /// <summary>

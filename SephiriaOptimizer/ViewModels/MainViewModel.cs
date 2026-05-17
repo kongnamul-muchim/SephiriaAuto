@@ -64,16 +64,82 @@ public partial class MainViewModel : ObservableObject
     public SearchViewModel SearchViewModel => _searchViewModel;
     
     
-    private void Log(string message)
+    private void Log(string message) => Logger.Info(message);
+
+    /// <summary>
+    /// 빠른 탐색 실행 (유전 알고리즘)
+    /// </summary>
+    [RelayCommand]
+    private async Task RunQuickOptimizationAsync()
     {
+        if (ItemPool.Count == 0)
+        {
+            StatusMessage = "아이템을 먼저 추가해주세요.";
+            return;
+        }
+
+        IsOptimizing = true;
+        StatusMessage = "빠른 탐색 중...";
+
         try
         {
-            var logPath = System.IO.Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory,
-                "debug.log");
-            System.IO.File.AppendAllText(logPath, $"[{System.DateTime.Now:HH:mm:ss}] {message}\n");
+            // 인벤토리 상태 생성 (6열)
+            int totalSlots = 24 + ExtraSlots;
+            int cols = 6;
+            int rows = (totalSlots + cols - 1) / cols;
+            var state = new InventoryState(cols, rows);
+
+            // 우선 강화 아티팩트 ID 목록
+            var priorityIds = new List<int>();
+
+            // ItemPool의 아이템들을 인벤토리에 배치
+            foreach (var entry in ItemPool)
+            {
+                var emptySlot = state.GetEmptySlotIndices().FirstOrDefault();
+                if (emptySlot < 0) break; // 슬롯 부족
+
+                // UserCombo 설정 (하얀 종이/캘세더니 열쇠)
+                var item = entry.Item;
+                if (entry.Combo != null)
+                {
+                    item = item with { UserCombo = entry.Combo };
+                }
+
+                state.SetItem(emptySlot, item);
+
+                if (entry.IsPriority && item.Type == ItemType.Artifact)
+                {
+                    priorityIds.Add(item.DataId);
+                }
+            }
+
+            Log($"빠른 탐색 시작 - 아이템 {ItemPool.Count}개, 우선강화 {priorityIds.Count}개");
+
+            var result = await _optimizerService.OptimizeAsync(
+                state,
+                _searchViewModel.Artifacts,
+                _searchViewModel.Slabs,
+                priorityIds,
+                OptimizationMode.Quick,
+                new Progress<string>(msg => StatusMessage = msg)
+            );
+
+            // 결과 표시
+            UpdateInventorySlots(result.BestState);
+            OptimizationResult = $"점수: {result.BestScore:F2} | 시간: {result.ElapsedTime.TotalSeconds:F1}초 | 세대: {result.Generations}";
+            StatusMessage = "빠른 탐색 완료!";
+
+            Log($"빠른 탐색 완료 - 점수: {result.BestScore:F2}, 시간: {result.ElapsedTime.TotalSeconds:F1}초");
         }
-        catch { }
+        catch (Exception ex)
+        {
+            StatusMessage = $"오류 발생: {ex.Message}";
+            Log($"빠른 탐색 오류: {ex}");
+        }
+        finally
+        {
+            IsOptimizing = false;
+        }
     }
 
     public MainViewModel(IOptimizerService optimizerService, IScoreCalculator scoreCalculator, SearchViewModel searchViewModel)
@@ -119,6 +185,7 @@ public partial class MainViewModel : ObservableObject
             {
                 InventorySlots[i].Name = "";
                 InventorySlots[i].LevelText = "";
+                InventorySlots[i].RotationIndicator = "";
                 InventorySlots[i].Background = "#FFFFFF";
                 InventorySlots[i].IsEnabled = i < count;
             }
@@ -196,24 +263,25 @@ public partial class MainViewModel : ObservableObject
     }
     
     /// <summary>
-/// 아이템 추가 (아이템 풀에 추가)
-/// </summary>
+    /// 아이템 추가 (아이템 풀에 추가)
+    /// </summary>
     public void AddItemToPool(InventoryItem item)
     {
-        AddItemToPool(item, false);
+        AddItemToPool(item, false, null);
     }
     
     /// <summary>
     /// 아이템 추가 (아이템 풀에 추가)
     /// </summary>
-    public void AddItemToPool(InventoryItem item, bool isPriority)
+    public void AddItemToPool(InventoryItem item, bool isPriority, string? combo = null)
     {
         // 고유 ID 부여
         var entry = new ItemPoolEntry(
             ItemId: _nextItemId++,
             Item: item,
             DisplayName: GetItemDisplayName(item),
-            IsPriority: isPriority
+            IsPriority: isPriority,
+            Combo: combo
         );
         
         ItemPool.Add(entry);
@@ -278,6 +346,22 @@ public partial class MainViewModel : ObservableObject
         ItemPool[index] = newEntry;
         
         StatusMessage = newEntry.IsPriority ? $"우선 강화 활성화: {entry.DisplayName}" : $"우선 강화 해제: {entry.DisplayName}";
+    }
+    
+    /// <summary>
+    /// 콤보 설정 (하얀 종이, 캘세더니 열쇠용)
+    /// </summary>
+    public void SetCombo(int itemId, string? combo)
+    {
+        var entry = ItemPool.FirstOrDefault(e => e.ItemId == itemId);
+        if (entry == null) return;
+        
+        // 콤보가 설정된 경우 InventoryItem의 UserCombo도 업데이트
+        var newItem = entry.Item with { UserCombo = combo };
+        var newEntry = entry with { Item = newItem, Combo = combo };
+        
+        int index = ItemPool.IndexOf(entry);
+        ItemPool[index] = newEntry;
     }
     
     /// <summary>
@@ -363,6 +447,21 @@ public partial class MainViewModel : ObservableObject
     }
     
     /// <summary>
+    /// 석판 회전 값을 화살표로 변환
+    /// </summary>
+    private static string GetRotationIndicator(int rotation)
+    {
+        return rotation switch
+        {
+            0 => "↑",
+            1 => "→",
+            2 => "↓",
+            3 => "←",
+            _ => ""
+        };
+    }
+
+    /// <summary>
     /// 인벤토리 슬롯 업데이트 (최적화 결과) - 석판 효과 반영
     /// </summary>
     public void UpdateInventorySlots(InventoryState state)
@@ -399,6 +498,7 @@ public partial class MainViewModel : ObservableObject
             {
                 slotVm.Name = "";
                 slotVm.LevelText = "";
+                slotVm.RotationIndicator = "";
                 slotVm.Background = "#CCCCCC";
                 slotVm.IsEnabled = false;
                 continue;
@@ -441,6 +541,7 @@ public partial class MainViewModel : ObservableObject
                             var slab = _searchViewModel.Slabs[item.DataId];
                             slotVm.Name = slab.Name;
                             slotVm.LevelText = "석판";
+                            slotVm.RotationIndicator = GetRotationIndicator(item.Rotation);
                             slotVm.Background = "#E0FFE0";
                         }
                     }
@@ -449,6 +550,7 @@ public partial class MainViewModel : ObservableObject
                 {
                     slotVm.Name = "";
                     slotVm.LevelText = "";
+                    slotVm.RotationIndicator = "";
                     slotVm.Background = "#FFFFFF";
                 }
             }
@@ -456,6 +558,7 @@ public partial class MainViewModel : ObservableObject
             {
                 slotVm.Name = "";
                 slotVm.LevelText = "";
+                slotVm.RotationIndicator = "";
                 slotVm.Background = "#FFFFFF";
             }
         }
@@ -523,129 +626,8 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     private static IEnumerable<int> GetTargetSlotIndices(int slotIdx, SlabEffect effect, InventoryState inventory)
     {
-        if (effect.OffsetCol == SlabEffectCoords.AllColumn && effect.OffsetRow == 0)
-        {
-            var (col, _) = SlotMath.ToCoord(slotIdx, inventory.Width);
-            foreach (var idx in SlotMath.GetColumnIndices(col, inventory.Width, inventory.Height))
-                yield return idx;
-            yield break;
-        }
-        
-        if (effect.OffsetCol == 0 && effect.OffsetRow == SlabEffectCoords.AllRow)
-        {
-            var (_, row) = SlotMath.ToCoord(slotIdx, inventory.Width);
-            foreach (var idx in SlotMath.GetRowIndices(row, inventory.Width))
-                yield return idx;
-            yield break;
-        }
-        
-        if (effect.OffsetCol == SlabEffectCoords.SpecialRowBase)
-        {
-            if (effect.OffsetRow == 0)
-            {
-                foreach (var idx in SlotMath.GetRowIndices(0, inventory.Width))
-                    yield return idx;
-                yield break;
-            }
-            else if (effect.OffsetRow == 1)
-            {
-                foreach (var idx in SlotMath.GetRowIndices(inventory.Height - 1, inventory.Width))
-                    yield return idx;
-                yield break;
-            }
-        }
-        
-        if (effect.OffsetCol == SlabEffectCoords.Diagonal)
-        {
-            foreach (var idx in SlotMath.GetDiagonalSlashIndices(slotIdx, inventory.Width, inventory.Height))
-                yield return idx;
-            yield break;
-        }
-        
-        int targetIndex = SlotMath.ApplyOffset(slotIdx, effect.OffsetCol, effect.OffsetRow, inventory.Width, inventory.Height);
-        if (targetIndex >= 0)
-            yield return targetIndex;
-    }
-    
-    /// <summary>
-    /// 빠른 최적화 (Command)
-    /// </summary>
-    [RelayCommand]
-    private async Task RunQuickOptimization()
-    {
-        await RunOptimization(OptimizationMode.Quick);
-    }
-    
-    /// <summary>
-    /// 완전 최적화
-    /// </summary>
-    public async Task RunFullOptimization()
-    {
-        await RunOptimization(OptimizationMode.Full);
-    }
-    
-    private async Task RunOptimization(OptimizationMode mode)
-    {
-        // 아이템 풀에서 아이템 가져오기
-        if (ItemPool.Count == 0)
-        {
-            StatusMessage = "아이템 풀에 아이템을 추가해주세요!";
-            return;
-        }
-        
-        // 아이템 풀의 아이템들로 인벤토리 생성
-        var totalSlots = 24 + ExtraSlots;
-        int cols = 6;
-        int rows = (totalSlots + 5) / 6;  // 올림 나눗셈
-        var inventory = new InventoryState(cols, rows);
-        
-        // 아이템 풀의 아이템들을 인벤토리에 배치 (임의 위치)
-        var items = ItemPool.Select(e => e.Item).ToList();
-        for (int i = 0; i < Math.Min(items.Count, totalSlots); i++)
-        {
-            inventory.SetItem(i, items[i]);
-        }
-        
-        IsOptimizing = true;
-        StatusMessage = mode == OptimizationMode.Quick ? "빠른 최적화 실행 중..." : "완전 최적화 실행 중...";
-        
-        try
-        {
-            var progress = new Progress<string>(msg => StatusMessage = msg);
-            // 우선 강화 아티팩트 ID 추출
-            var priorityArtifactIds = ItemPool
-                .Where(e => e.IsPriority && e.Item.Type == ItemType.Artifact)
-                .Select(e => e.Item.DataId)
-                .Distinct()
-                .ToList();
-            
-            var result = await _optimizerService.OptimizeAsync(
-                inventory, 
-                _searchViewModel.Artifacts, 
-                _searchViewModel.Slabs,
-                priorityArtifactIds,
-                mode, 
-                progress
-            );
-            ApplyOptimizationResult(result);
-            OptimizationResult = "최고점: " + result.BestScore.ToString("F2") + " / 시간: " + result.ElapsedTime.TotalSeconds.ToString("F1") + "초";
-            StatusMessage = "최적화 완료!";
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = "오류: " + ex.Message;
-        }
-        finally
-        {
-            IsOptimizing = false;
-        }
-    }
-    
-    private void ApplyOptimizationResult(OptimizationResult result)
-    {
-        CurrentInventory = result.BestState.Clone();
-        UpdateInventorySlots(result.BestState);
-        UpdateCurrentScore();
+        int rotation = inventory.Slots[slotIdx]?.Rotation ?? 0;
+        return SlotMath.GetTargetSlotIndices(slotIdx, effect, inventory.Width, inventory.Height, rotation);
     }
 }
 
@@ -659,6 +641,12 @@ public partial class InventorySlotViewModel : ObservableObject
     
     [ObservableProperty]
     private string _levelText = "";
+    
+    /// <summary>
+    /// 석판 회전 방향 표시 (↑ → ↓ ←)
+    /// </summary>
+    [ObservableProperty]
+    private string _rotationIndicator = "";
     
     [ObservableProperty]
     private string _background = "#FFFFFF";
@@ -677,5 +665,6 @@ public record ItemPoolEntry(
     int ItemId,              // 고유 ID (각 아이템마다 다름)
     InventoryItem Item,      // 아이템 데이터
     string DisplayName,      // 표시 이름
-    bool IsPriority = false  // 우선 강화 여부
+    bool IsPriority = false,  // 우선 강화 여부
+    string? Combo = null      // 사용자 정의 콤보 (하얀 종이, 캘세더니 열쇠만)
 );

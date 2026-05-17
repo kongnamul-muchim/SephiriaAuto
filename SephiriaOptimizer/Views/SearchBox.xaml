@@ -12,42 +12,30 @@
         </Grid.RowDefinitions>
         
         <!-- 검색 입력 영역 -->
-        <Grid Grid.Row="0" Margin="0,0,0,4">
+        <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             
             <TextBox x:Name="SearchTextBox"
                      Grid.Column="0"
-                     FontSize="14" Padding="8,6"
+                     FontSize="14"
+                     Padding="8,4"
                      KeyDown="SearchTextBox_KeyDown"/>
             
-            <!-- 콤보 선택 드롭다운 -->
-            <ComboBox x:Name="ComboSelector"
-                      Grid.Column="1" Width="90" Margin="6,0,0,0" FontSize="12"
-                      SelectedIndex="-1">
-                <ComboBoxItem Content="-" IsSelected="True"/>
-                <ComboBoxItem Content="견고"/><ComboBoxItem Content="잉걸불"/>
-                <ComboBoxItem Content="빙하"/><ComboBoxItem Content="마법공학"/>
-                <ComboBoxItem Content="수호"/><ComboBoxItem Content="정밀"/>
-                <ComboBoxItem Content="동료"/><ComboBoxItem Content="아카데미"/>
-                <ComboBoxItem Content="태양검"/><ComboBoxItem Content="원소"/>
-                <ComboBoxItem Content="그림자"/><ComboBoxItem Content="바람노래"/>
-                <ComboBoxItem Content="신비"/><ComboBoxItem Content="호수"/>
-                <ComboBoxItem Content="먹구름"/><ComboBoxItem Content="행성"/>
-                <ComboBoxItem Content="얼음무구"/><ComboBoxItem Content="저주"/>
-            </ComboBox>
-            
-            <Button x:Name="AddButton" Grid.Column="2" Content="+ 추가" Width="70"
-                    Margin="6,0,0,0" Click="AddButton_Click"
-                    Style="{StaticResource PrimaryButton}" FontSize="13"/>
+            <Button x:Name="AddButton"
+                    Grid.Column="1"
+                    Content="추가"
+                    Width="60"
+                    Margin="5,0,0,0"
+                    Click="AddButton_Click"/>
         </Grid>
         
         <!-- 자동완성 목록 -->
         <ListBox x:Name="SuggestionsListBox"
-                 Grid.Row="1" MaxHeight="150"
+                 Grid.Row="1"
+                 MaxHeight="150"
                  Visibility="Collapsed"
                  SelectionMode="Single"
                  MouseDoubleClick="SuggestionsListBox_MouseDoubleClick"/>

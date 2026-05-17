@@ -67,3 +67,7 @@ appsettings.Local.json
 
 # Existing submodules
 SephiriaInventorySimulator/
+
+# Build output & distribution
+Run/
+*.zip

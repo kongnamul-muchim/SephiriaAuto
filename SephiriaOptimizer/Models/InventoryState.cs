@@ -227,10 +227,13 @@ public class InventoryState
     }
     
     /// <summary>
-    /// 석판 효과의 대상 슬롯 인덱스들 반환 (SlotMath 중앙 메서드 위임)
+    /// 석판 효과의 대상 슬롯 인덱스들 반환 (SlotMath 중앙 메서드 위임, 회전 적용)
     /// </summary>
     private List<int> GetTargetSlotIndices(int slotIdx, SlabEffect effect)
-        => SlotMath.GetTargetSlotIndices(slotIdx, effect, Width, Height).ToList();
+    {
+        int rotation = Slots[slotIdx]?.Rotation ?? 0;
+        return SlotMath.GetTargetSlotIndices(slotIdx, effect, Width, Height, rotation).ToList();
+    }
     
     /// <summary>
     /// 인벤토리 상태 유효성 검사 (아티팩트만)

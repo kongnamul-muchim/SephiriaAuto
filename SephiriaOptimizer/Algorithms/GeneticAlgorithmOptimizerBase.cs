@@ -492,8 +492,7 @@ public abstract class GeneticAlgorithmOptimizerBase
                     continue;
                 }
                 
-                if (effect.Modifier <= 0) continue;
-                
+                // ★ 음수 효과도 버프 맵에 포함 (레벨 감소 위치 회피)
                 var targetIndices2 = GetTargetSlotIndices(slabIndex, effect, individual);
                 foreach (var targetIndex in targetIndices2)
                 {
@@ -676,8 +675,7 @@ public abstract class GeneticAlgorithmOptimizerBase
                     continue;
                 }
                 
-                if (effect.Modifier <= 0) continue; // 음수 효과는 버프 계산에서 제외
-                
+                // ★ 음수 효과도 버프 맵에 포함 (레벨 감소 위치 회피)
                 var targetIndices2 = GetTargetSlotIndices(slabIndex, effect, individual);
                 foreach (var targetIndex in targetIndices2)
                 {
@@ -1140,8 +1138,11 @@ public abstract class GeneticAlgorithmOptimizerBase
     }
     
     /// <summary>
-    /// 석판 효과의 대상 슬롯 인덱스들을 반환 (SlotMath 중앙 메서드 위임)
+    /// 석판 효과의 대상 슬롯 인덱스들을 반환 (SlotMath 중앙 메서드 위임, 회전 적용)
     /// </summary>
     private static IEnumerable<int> GetTargetSlotIndices(int slotIdx, SlabEffect effect, InventoryState inventory)
-        => SlotMath.GetTargetSlotIndices(slotIdx, effect, inventory.Width, inventory.Height);
+    {
+        int rotation = inventory.Slots[slotIdx]?.Rotation ?? 0;
+        return SlotMath.GetTargetSlotIndices(slotIdx, effect, inventory.Width, inventory.Height, rotation);
+    }
 }

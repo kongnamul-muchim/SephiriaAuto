@@ -2,6 +2,7 @@ using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using SephiriaOptimizer.Algorithms;
 using SephiriaOptimizer.Services;
+using SephiriaOptimizer.Utils;
 using SephiriaOptimizer.ViewModels;
 
 namespace SephiriaOptimizer;
@@ -11,20 +12,7 @@ namespace SephiriaOptimizer;
 /// </summary>
 public partial class App : Application
 {
-private void Log(string message)
-    {
-        try
-        {
-            var logPath = System.IO.Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory,
-                "debug.log");
-            System.IO.File.AppendAllText(logPath, $"[{System.DateTime.Now:HH:mm:ss}] {message}\n");
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Log failed: {ex.Message}");
-        }
-    }
+    private void Log(string message) => Logger.Info(message);
 
     public static IServiceProvider Services { get; private set; } = null!;
     
@@ -65,13 +53,7 @@ protected override void OnStartup(StartupEventArgs e)
         }
         catch (Exception ex)
         {
-            Log($"App: FATAL ERROR - {ex.Message}");
-            Log($"App: StackTrace - {ex.StackTrace}");
-            if (ex.InnerException != null)
-            {
-                Log($"App: InnerException - {ex.InnerException.Message}");
-                Log($"App: InnerException StackTrace - {ex.InnerException.StackTrace}");
-            }
+            Logger.ErrorWithStackTrace("App: FATAL ERROR", ex);
             MessageBox.Show($"앱 시작 중 오류 발생:\n{ex.Message}\n\n{ex.StackTrace}", "오류", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown();
         }

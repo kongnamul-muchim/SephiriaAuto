@@ -1,10 +1,10 @@
 <UserControl x:Class="SephiriaOptimizer.Views.InventoryGrid"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="LightYellow"
              MinWidth="400" MinHeight="300">
-    <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" 
-            Background="{StaticResource SurfaceColor}"
-            CornerRadius="6" MinWidth="350" MinHeight="250">
+    <Border BorderBrush="#CCCCCC" BorderThickness="1" Background="White"
+            MinWidth="350" MinHeight="250">
         <ItemsControl ItemsSource="{Binding InventorySlots}">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -13,21 +13,24 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" 
+                    <Border BorderBrush="#DDDDDD" BorderThickness="1" 
                             Background="{Binding Background}"
                             Margin="2" MinWidth="55" MinHeight="55"
-                            CornerRadius="4"
                             Opacity="{Binding IsEnabled, Converter={StaticResource BoolToOpacityConverter}}">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                            <TextBlock Text="{Binding Name}" 
-                                       FontSize="10" 
+                            <TextBlock FontSize="11" 
                                        TextWrapping="Wrap"
                                        TextAlignment="Center"
-                                       MaxWidth="48"
-                                       Foreground="{StaticResource TextPrimaryBrush}"/>
+                                       MaxWidth="48">
+                                <Run Text="{Binding Name}"/>
+                                <Run Text="{Binding RotationIndicator}" 
+                                     FontSize="9" 
+                                     Foreground="#999999"
+                                     BaselineAlignment="Superscript"/>
+                            </TextBlock>
                             <TextBlock Text="{Binding LevelText}" 
-                                       FontSize="9"
-                                       Foreground="{StaticResource AccentBrush}"
+                                       FontSize="10"
+                                       Foreground="#666666"
                                        HorizontalAlignment="Center"/>
                         </StackPanel>
                     </Border>

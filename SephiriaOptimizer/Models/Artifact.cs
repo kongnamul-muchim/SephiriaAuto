@@ -22,7 +22,8 @@ public record Artifact(
     int MaxLevel,               // 최대 레벨
     bool IsUnique,              // 고유 여부 (TRUE = 1 개만 장착)
     string? Constraint,         // 제약 조건 텍스트 (또는 null)
-    ArtifactConstraintType ConstraintType = ArtifactConstraintType.None  // 파싱된 제약 조건 타입
+    ArtifactConstraintType ConstraintType = ArtifactConstraintType.None,  // 파싱된 제약 조건 타입
+    List<string>? Combo = null  // 콤보 목록 (CSV의 콤보 필드, 복수 가능)
 )
 {
     /// <summary>
@@ -34,6 +35,21 @@ public record Artifact(
     /// 제약 조건이 있는지 확인
     /// </summary>
     public bool HasConstraint => ConstraintType != ArtifactConstraintType.None;
+
+    /// <summary>
+    /// 하얀 종이 아티펙트인지 확인
+    /// </summary>
+    public bool IsWhitePaper => Name == "하얀 종이";
+
+    /// <summary>
+    /// 캘세더니 열쇠 아티펙트인지 확인
+    /// </summary>
+    public bool IsCaldrayKey => Name == "캘세더니 열쇠";
+
+    /// <summary>
+    /// 차가운 자물쇠 아티펙트인지 확인
+    /// </summary>
+    public bool IsColdLock => Name == "차가운 자물쇠";
     
     /// <summary>
     /// 제약 조건 문자열을 타입으로 파싱

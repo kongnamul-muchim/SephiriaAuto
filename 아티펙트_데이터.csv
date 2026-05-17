@@ -152,6 +152,7 @@
 볼루스파,5,TRUE,FALSE
 부서진 나무뿌리,4,TRUE,FALSE
 부서진 사파이어,2,TRUE,FALSE
+북향의 금빛 침,2,FALSE,FALSE
 불 서커스,3,TRUE,FALSE
 붉은 실뭉치,4,TRUE,FALSE
 빙결충,5,TRUE,FALSE
@@ -161,7 +162,7 @@
 생명의 손길,3,TRUE,FALSE
 세렌의 휘갈긴 편지,2,TRUE,FALSE
 손 거울,2,TRUE,FALSE
-아그마 투영검,7,TRUE,FALSE
+아그마의 투영검 190,191번,7,TRUE,FALSE
 아카데미 브리건딘,5,TRUE,FALSE
 알폰소의 뿔,7,TRUE,FALSE
 애로우 레인,3,TRUE,FALSE
@@ -199,8 +200,8 @@
 라일리의 회중시계,2,TRUE,인벤토리 가장 아래 칸에 있을 때 효과 발동
 마그마 구슬,3,TRUE,FALSE
 메테오 샤워,3,TRUE,FALSE
-무지갯빛 깃,2,TRUE,FALSE
-철발터의 작업용 단안경,4,TRUE,FALSE
+무지개빛 깃털,2,TRUE,FALSE
+발터의 작업용 단안경,4,TRUE,FALSE
 베루트의 낫,3,TRUE,FALSE
 비어 있는 검 손잡이,5,TRUE,FALSE
 솔리스 데크리,6,TRUE,FALSE
@@ -228,7 +229,10 @@
 바위코끼리,4,TRUE,FALSE
 방패 가방,3,TRUE,FALSE
 봉인된 테자스,3,TRUE,FALSE
+붉은행성 관찰일지,0,TRUE,FALSE
+설산 큰귀박쥐,4,TRUE,FALSE
 소리굽쇠,4,TRUE,FALSE
+아카데미 만년필,4,TRUE,FALSE
 악보 '은하',2,TRUE,FALSE
 악보 '폭풍',2,TRUE,FALSE
 얼음구름 나비,3,TRUE,FALSE
@@ -236,5 +240,7 @@
 영원한 겨울,2,TRUE,FALSE
 일렁이는 눈,4,TRUE,FALSE
 전술 지침서,3,TRUE,FALSE
+조로우의 물뿌리개,4,TRUE,FALSE
+플라즈마 헬맷,4,TRUE,FALSE
 플럭스 결합기 Mk.2,3,TRUE,FALSE
 플리트비체의 물방울,0,TRUE,FALSE
