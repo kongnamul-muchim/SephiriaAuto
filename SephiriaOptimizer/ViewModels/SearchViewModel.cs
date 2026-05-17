@@ -162,14 +162,22 @@ public partial class SearchViewModel : ObservableObject
     }
     
     /// <summary>
-    /// 선택된 항목 추가 (public)
+    /// 선택된 항목 추가 (Command 바인딩용)
     /// </summary>
+    [RelayCommand]
     public void AddItem()
     {
-        if (SelectedSuggestion == null)
-            return;
-        
-        AddItemFromData(SelectedSuggestion.Data);
+        if (SelectedSuggestion != null)
+        {
+            AddItemFromData(SelectedSuggestion.Data);
+        }
+        else if (!string.IsNullOrEmpty(SearchText))
+        {
+            // 선택 없이 텍스트로 직접 찾기
+            var exact = _completer.FindExact(SearchText);
+            if (exact != null)
+                AddItemFromData(exact);
+        }
         
         // 검색창 초기화
         SearchText = string.Empty;
