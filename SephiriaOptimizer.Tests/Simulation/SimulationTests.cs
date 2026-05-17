@@ -364,6 +364,71 @@ public class SimulationTests
         Assert.True(fullResult.BestScore >= 0);
     }
 
+    /// <summary>
+    /// 시뮬레이션 11: 랜덤 인벤토리 크기 + 랜덤 채움 비율로 다회 시뮬레이션
+    /// </summary>
+    [Fact]
+    public async Task Simulate_RandomizedInventorySizes()
+    {
+        await LoadDataAsync();
+        var random = new Random(42); // 고정 시드로 재현 가능
+        var ga = new GeneticAlgorithmOptimizer(_calculator);
+
+        for (int iter = 0; iter < 3; iter++)
+        {
+            int extraSlots = random.Next(0, 19); // 0~18 → 24~42칸
+            var (width, height, _) = SlotMath.CalculateInventorySize(extraSlots);
+            var inventory = new InventoryState(width, height);
+            int totalSlots = 24 + extraSlots;
+
+            // 랜덤: 많이 채울지(70%) vs 적게 채울지(30%)
+            bool fillHeavy = random.NextDouble() < 0.7;
+            int artifactCount = fillHeavy
+                ? random.Next(Math.Max(1, totalSlots - 8), Math.Min(totalSlots - 2, _artifacts.Count))
+                : random.Next(1, Math.Min(8, _artifacts.Count));
+            int slabCount = random.Next(1, Math.Min(6, _slabs.Count));
+
+            // 석판 먼저 배치
+            int placed = 0;
+            for (int i = 0; i < slabCount && i < _slabs.Count; i++)
+            {
+                var empty = inventory.GetEmptySlotIndices().ToList();
+                if (empty.Count == 0) break;
+                inventory.SetItem(empty[random.Next(empty.Count)],
+                    new InventoryItem(ItemType.Slab, i, 0, random.Next(0, 4)));
+                placed++;
+            }
+
+            // 아티팩트 배치
+            for (int i = 0; i < artifactCount && i + placed < totalSlots && i < _artifacts.Count; i++)
+            {
+                var empty = inventory.GetEmptySlotIndices().ToList();
+                if (empty.Count == 0) break;
+                int lv = _artifacts[i].MaxLevel > 0 ? random.Next(0, _artifacts[i].MaxLevel + 1) : 0;
+                inventory.SetItem(empty[random.Next(empty.Count)],
+                    new InventoryItem(ItemType.Artifact, i, lv, 0));
+            }
+
+            var sw = Stopwatch.StartNew();
+            var progress = new Progress<string>(msg => {
+                Console.WriteLine($"[RND#{iter + 1}] {msg}");
+                Debug.WriteLine($"[RND#{iter + 1}] {msg}");
+            });
+            var result = await ga.RunAsync(inventory, _artifacts, _slabs, new List<int>(),
+                progress, CancellationToken.None);
+            sw.Stop();
+
+            Debug.WriteLine($"=== 랜덤 시뮬레이션 #{iter + 1} ===");
+            Debug.WriteLine($"  슬롯: {totalSlots}칸 | 아티팩트: {artifactCount}개 | 석판: {slabCount}개 | 많이채움: {fillHeavy}");
+            Debug.WriteLine($"  점수: {result.BestScore:F2} | 시간: {sw.Elapsed.TotalSeconds:F1}초 | 세대: {result.Generations}");
+            Debug.WriteLine($"  고유중복: {result.BestState.HasDuplicateUniqueArtifacts(_artifacts)}");
+
+            Assert.NotNull(result.BestState);
+            Assert.False(result.BestState.HasDuplicateUniqueArtifacts(_artifacts),
+                $"반복 {iter + 1}: 고유 아티팩트 중복 발생!");
+        }
+    }
+
     // ============ 헬퍼 메서드 ============
 
     private InventoryState CreateDiverseInventory()
