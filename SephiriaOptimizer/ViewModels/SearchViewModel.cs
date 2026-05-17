@@ -14,7 +14,7 @@ namespace SephiriaOptimizer.ViewModels;
 /// </summary>
 public partial class SearchViewModel : ObservableObject
 {
-    private readonly SearchCompleter _completer = new();
+    private readonly SearchCompleter _completer;
     private readonly IDataLoader _dataLoader;
     
     [ObservableProperty]
@@ -68,9 +68,10 @@ public partial class SearchViewModel : ObservableObject
     /// </summary>
     public event EventHandler<InventoryItemAddedEventArgs>? ItemAdded;
     
-    public SearchViewModel(IDataLoader dataLoader)
+    public SearchViewModel(IDataLoader dataLoader, SearchCompleter completer)
     {
         _dataLoader = dataLoader;
+        _completer = completer;
     }
     
     /// <summary>

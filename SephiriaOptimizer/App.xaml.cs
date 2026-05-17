@@ -1,9 +1,6 @@
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
-using SephiriaOptimizer.Algorithms;
-using SephiriaOptimizer.Services;
 using SephiriaOptimizer.Utils;
-using SephiriaOptimizer.ViewModels;
 
 namespace SephiriaOptimizer;
 
@@ -14,9 +11,10 @@ public partial class App : Application
 {
     private void Log(string message) => Logger.Info(message);
 
+    /// <summary>전역 DI 서비스 프로바이더</summary>
     public static IServiceProvider Services { get; private set; } = null!;
     
-protected override void OnStartup(StartupEventArgs e)
+    protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         
@@ -24,24 +22,11 @@ protected override void OnStartup(StartupEventArgs e)
         {
             Log("App: OnStartup 시작");
             
-            // DI 컨테이너 설정
-            var services = new ServiceCollection();
+            // DI 컨테이너 설정 — DependencyInjection.AddServices()에서 모든 등록 담당
+            Services = new ServiceCollection()
+                .AddServices()
+                .BuildServiceProvider();
             
-            // Services (싱글톤)
-            services.AddSingleton<IScoreCalculator, InventoryScoreCalculator>();
-            services.AddSingleton<IDataLoader, CsvDataLoader>();
-            
-            // Optimizer
-            services.AddScoped<IOptimizerService, OptimizerService>();
-            
-            // ViewModels
-            services.AddSingleton<MainViewModel>();
-            services.AddTransient<SearchViewModel>();
-            
-            // Views
-            services.AddSingleton<MainWindow>();
-            
-            Services = services.BuildServiceProvider();
             Log("App: DI 컨테이너 설정 완료");
             
             // MainWindow 표시
