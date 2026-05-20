@@ -537,7 +537,7 @@ public partial class MainViewModel : ObservableObject
                             var slab = _searchViewModel.Slabs[item.DataId];
                             slotVm.Name = slab.Name;
                             slotVm.LevelText = "석판";
-                            slotVm.RotationIndicator = GetRotationIndicator(item.Rotation);
+                            slotVm.RotationIndicator = slab.Rotatable ? GetRotationIndicator(item.Rotation) : "";
                             slotVm.Background = "#E0FFE0";
                         }
                     }

@@ -425,11 +425,12 @@ public abstract class GeneticAlgorithmOptimizerBase
             
             if (bestSlot >= 0)
             {
+                int rotation = slabData.Rotatable ? Random.Next(4) : 0;  // 회전 불가 석판은 항상 0
                 individual.SetItem(bestSlot, new InventoryItem(
                     ItemType.Slab, 
                     slabItem.DataId, 
                     0, 
-                    Random.Next(4)  // 회전 무작위
+                    rotation
                 ));
                 availableSlots.Remove(bestSlot);
             }
@@ -1025,10 +1026,14 @@ public abstract class GeneticAlgorithmOptimizerBase
                 }
             }
             
-            child.SetItem(chosenSlot, item1);
+            // ★ 회전 불가 석판은 회전값 0으로 강제
+            var placedItem = (item1.DataId >= 0 && item1.DataId < slabs.Count && !slabs[item1.DataId].Rotatable)
+                ? item1 with { Rotation = 0 }
+                : item1;
+            child.SetItem(chosenSlot, placedItem);
             usedSlots.Add(chosenSlot);
             availableSlots.Remove(chosenSlot);
-            childSlabs.Add(item1);
+            childSlabs.Add(placedItem);
         }
         
         // 아티팩트 자동 재배치 (버프 슬롯 우선)
