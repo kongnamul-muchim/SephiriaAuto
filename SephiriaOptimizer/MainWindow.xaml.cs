@@ -10,8 +10,8 @@ namespace SephiriaOptimizer;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
-    
-    
+
+
     private void Log(string message) => Logger.Info(message);
 
     public MainWindow(MainViewModel viewModel)
@@ -21,18 +21,18 @@ public partial class MainWindow : Window
             Log("MainWindow: 생성자 시작");
             InitializeComponent();
             Log("MainWindow: InitializeComponent 완료");
-            
+
             _viewModel = viewModel;
             DataContext = viewModel;
             Log($"MainWindow DataContext 설정됨");
-            
+
             // SearchBox에 ViewModel 설정
             SearchBox.SetViewModels(viewModel.SearchViewModel, viewModel);
             Log("MainWindow: SearchBox ViewModel 설정 완료");
-            
+
             ExtraSlotsSlider.ValueChanged += ExtraSlotsSlider_ValueChanged;
             Log($"MainWindow 초기화 완료");
-            
+
             // 초기화 후 메시지 표시
             _ = InitializeAndShowMessage();
         }
@@ -47,7 +47,7 @@ public partial class MainWindow : Window
             throw;
         }
     }
-    
+
     private async Task InitializeAndShowMessage()
     {
         try
@@ -66,16 +66,16 @@ public partial class MainWindow : Window
             }
         }
     }
-    
+
     private void ExtraSlotsSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         int extra = (int)e.NewValue;
         int total = 24 + extra;
-        
+
         _viewModel.ExtraSlots = extra;
         _viewModel.ResizeSlots(total);
     }
-    
+
     private void RemoveMenuItem_Click(object sender, RoutedEventArgs e)
     {
         // 아이템 풀에서 제거
@@ -84,7 +84,7 @@ public partial class MainWindow : Window
             _viewModel.RemoveItemFromPool(entry.ItemId);
         }
     }
-    
+
     private void DecreaseLevel_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button button && button.Tag is int itemId)
@@ -92,7 +92,7 @@ public partial class MainWindow : Window
             _viewModel.DecreaseLevel(itemId);
         }
     }
-    
+
     private void IncreaseLevel_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button button && button.Tag is int itemId)
@@ -100,7 +100,7 @@ public partial class MainWindow : Window
             _viewModel.IncreaseLevel(itemId);
         }
     }
-    
+
     private void TogglePriority_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button button && button.Tag is int itemId)
@@ -108,7 +108,7 @@ public partial class MainWindow : Window
             _viewModel.TogglePriority(itemId);
         }
     }
-    
+
     private void ItemList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         // 더블 클릭으로 우선 강화 토글

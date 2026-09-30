@@ -14,7 +14,7 @@ public class BoolToOpacityConverter : IValueConverter
             return b ? 1.0 : 0.3;
         return 1.0;
     }
-    
+
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
     {
         if (value is double d)
@@ -25,8 +25,8 @@ public class BoolToOpacityConverter : IValueConverter
 
 /// <summary>
 /// 우선 강화 별표시 컨버터
-/// 선택됨: ★ (Gold, Bold)
-/// 선택안됨: ☆ (Gray)
+/// 선택됨:  (Gold, Bold)
+/// 선택안됨:  (Gray)
 /// </summary>
 public class PriorityStarConverter : IValueConverter
 {
@@ -38,7 +38,7 @@ public class PriorityStarConverter : IValueConverter
         }
         return "";
     }
-    
+
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
     {
         throw new NotImplementedException();
@@ -60,7 +60,7 @@ public class PriorityForegroundConverter : IValueConverter
         }
         return "Gray";
     }
-    
+
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
     {
         throw new NotImplementedException();

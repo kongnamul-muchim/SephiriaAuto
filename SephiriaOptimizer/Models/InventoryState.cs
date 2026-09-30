@@ -11,31 +11,31 @@ public class InventoryState
     public int Width { get; init; }
     public int Height { get; init; }
     public InventoryItem?[] Slots { get; init; }
-    
+
     /// <summary>
     /// 석판이 위치한 슬롯 인덱스 목록
     /// </summary>
     public List<int> SlabSlotIndices { get; init; }
-    
+
     /// <summary>
     /// 슬롯 수
     /// </summary>
     public int SlotCount => Slots.Length;
-    
+
     public InventoryState(int width, int height)
     {
         Width = width;
         Height = height;
         Slots = new InventoryItem?[width * height];
         SlabSlotIndices = new List<int>();
-        
+
         // 초기화: 모든 슬롯을 빈 상태로
         for (int i = 0; i < Slots.Length; i++)
         {
             Slots[i] = InventoryItem.Empty;
         }
     }
-    
+
     /// <summary>
     /// 복사 생성자
     /// </summary>
@@ -47,7 +47,7 @@ public class InventoryState
         Array.Copy(other.Slots, Slots, other.Slots.Length);
         SlabSlotIndices = new List<int>(other.SlabSlotIndices);
     }
-    
+
     /// <summary>
     /// 슬롯에 아이템 배치
     /// </summary>
@@ -55,21 +55,21 @@ public class InventoryState
     {
         if (index < 0 || index >= Slots.Length)
             throw new ArgumentOutOfRangeException(nameof(index));
-        
+
         // 석판 목록 업데이트
         if (Slots[index]?.Type == ItemType.Slab)
         {
             SlabSlotIndices.Remove(index);
         }
-        
+
         Slots[index] = item;
-        
+
         if (item.Type == ItemType.Slab)
         {
             SlabSlotIndices.Add(index);
         }
     }
-    
+
     /// <summary>
     /// 슬롯에서 아이템 제거
     /// </summary>
@@ -77,25 +77,25 @@ public class InventoryState
     {
         if (index < 0 || index >= Slots.Length)
             throw new ArgumentOutOfRangeException(nameof(index));
-        
+
         if (Slots[index]?.Type == ItemType.Slab)
         {
             SlabSlotIndices.Remove(index);
         }
-        
+
         Slots[index] = InventoryItem.Empty;
     }
-    
+
     /// <summary>
     /// 특정 위치 (행, 열) 의 슬롯 인덱스 가져오기
     /// </summary>
     public int GetIndexAt(int col, int row) => SlotMath.ToIndex(col, row, Width);
-    
+
     /// <summary>
     /// 슬롯의 아이템 가져오기
     /// </summary>
     public InventoryItem? GetItem(int index) => index >= 0 && index < Slots.Length ? Slots[index] : null;
-    
+
     /// <summary>
     /// 빈 슬롯 인덱스들 반환
     /// </summary>
@@ -107,7 +107,7 @@ public class InventoryState
                 yield return i;
         }
     }
-    
+
     /// <summary>
     /// 아티팩트가 있는 슬롯 인덱스들 반환
     /// </summary>
@@ -119,14 +119,14 @@ public class InventoryState
                 yield return i;
     }
     }
-    
+
     /// <summary>
     /// 고유 아티팩트 중복 배치 확인
     /// </summary>
     public bool HasDuplicateUniqueArtifacts(IReadOnlyList<Artifact> artifacts)
     {
         var uniqueArtifactIds = new Dictionary<int, int>(); // 아티팩트 ID -> 출현 횟수
-        
+
         foreach (var slot in Slots)
         {
             if (slot?.IsArtifact == true)
@@ -137,16 +137,16 @@ public class InventoryState
                     if (!uniqueArtifactIds.ContainsKey(slot.DataId))
                         uniqueArtifactIds[slot.DataId] = 0;
                     uniqueArtifactIds[slot.DataId]++;
-                    
+
                     if (uniqueArtifactIds[slot.DataId] > 1)
                         return true; // 중복 발견
                 }
             }
         }
-        
+
         return false;
     }
-    
+
     /// <summary>
     /// 석판 활성화 조건 만족 여부 확인
     /// </summary>
@@ -154,7 +154,7 @@ public class InventoryState
     {
         if (!slabData.HasActivationCondition)
             return true; // 조건 없으면 항상 활성화
-        
+
         foreach (var condition in slabData.ActivationConditions)
         {
             bool isMet = condition.Type switch
@@ -165,14 +165,14 @@ public class InventoryState
                 ActivationConditionType.RightColumn => SlotMath.IsRightColumn(slotIdx, Width, Height),
                 _ => true
             };
-            
+
             if (!isMet)
                 return false;
         }
-        
+
         return true;
     }
-    
+
     /// <summary>
     /// 아티팩트 제약 조건 만족 여부 확인
     /// </summary>
@@ -180,7 +180,7 @@ public class InventoryState
     {
         if (!artifact.HasConstraint)
             return true; // 제약 없으면 항상 유효
-        
+
         return artifact.ConstraintType switch
         {
             ArtifactConstraintType.BottomRow => SlotMath.IsBottomRow(slotIdx, Width, Height),
@@ -191,7 +191,7 @@ public class InventoryState
             _ => true
         };
     }
-    
+
     /// <summary>
     /// 아티팩트 제약 조건을 무시할 수 있는지 확인 (IGNORE 석판 효과)
     /// </summary>
@@ -203,13 +203,13 @@ public class InventoryState
             var slabItem = Slots[slabIdx];
             if (slabItem == null) continue;
             if (slabItem.DataId < 0 || slabItem.DataId >= slabs.Count) continue;
-            
+
             var slabData = slabs[slabItem.DataId];
-            
+
             // 활성화되지 않은 석판은 효과 없음
             if (!CheckSlabActivation(slabIdx, slabData))
                 continue;
-            
+
             // IGNORE 효과 확인
             foreach (var effect in slabData.EffectMap)
             {
@@ -223,10 +223,10 @@ public class InventoryState
                 }
             }
         }
-        
+
         return false;
     }
-    
+
     /// <summary>
     /// 인벤토리 상태 유효성 검사 (아티팩트 + 석판)
     /// </summary>
@@ -235,7 +235,7 @@ public class InventoryState
         int rotation = Slots[slotIdx]?.Rotation ?? 0;
         return SlotMath.GetTargetSlotIndices(slotIdx, effect, Width, Height, rotation).ToList();
     }
-    
+
     /// <summary>
     /// 인벤토리 상태 유효성 검사 (아티팩트만)
     /// </summary>
@@ -250,14 +250,14 @@ public class InventoryState
                     return false;
             }
         }
-        
+
         // 고유 아티팩트 중복 검사 (완전 무효화)
         if (HasDuplicateUniqueArtifacts(artifacts))
             return false;
-        
+
         return true;
     }
-    
+
     /// <summary>
     /// 인벤토리 상태 유효성 검사 (아티팩트 + 석판)
     /// </summary>
@@ -266,7 +266,7 @@ public class InventoryState
         // 아티팩트 기본 검사
         if (!IsValid(artifacts))
             return false;
-        
+
         // 석판 인덱스 범위 검사
         foreach (var slot in Slots)
         {
@@ -276,15 +276,15 @@ public class InventoryState
                     return false;
             }
         }
-        
+
         return true;
     }
-    
+
     /// <summary>
     /// 딥 복사
     /// </summary>
     public InventoryState Clone() => new(this);
-    
+
     /// <summary>
     /// 객체 풀 재사용을 위한 초기화 (크기 유지, 모든 슬롯 비우기)
     /// </summary>

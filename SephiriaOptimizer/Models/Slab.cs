@@ -6,13 +6,13 @@ namespace SephiriaOptimizer.Models;
 public static class SlabEffectCoords
 {
     // 일반 좌표는 실제 숫자 사용 (-1, 0, 1 등)
-    
+
     // 특수 범위 좌표
     public const int AllColumn = 999;       // 열 전체 (ALL,0)
     public const int AllRow = 999;          // 행 전체 (0,ALL) 또는 (0,ROW_ALL)
     public const int SpecialRowBase = 888;  // TOP_ROW, BOTTOM_ROW 기준
     public const int Diagonal = 777;        // 대각선
-    
+
     // TOP_ROW: (888, 0)
     public static (int col, int row) TopRow => (SpecialRowBase, 0);
     // BOTTOM_ROW: (888, 1)
@@ -40,8 +40,8 @@ public record SlabEffect(
     /// <summary>
     /// 특수 범위인지 확인
     /// </summary>
-    public bool IsSpecialRange => 
-        OffsetCol == SlabEffectCoords.AllColumn || 
+    public bool IsSpecialRange =>
+        OffsetCol == SlabEffectCoords.AllColumn ||
         OffsetRow == SlabEffectCoords.AllRow ||
         OffsetCol == SlabEffectCoords.SpecialRowBase ||
         OffsetCol == SlabEffectCoords.Diagonal;

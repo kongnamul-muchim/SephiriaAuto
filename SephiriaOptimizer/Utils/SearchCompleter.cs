@@ -10,7 +10,7 @@ public class TrieNode
     public Dictionary<char, TrieNode> Children { get; } = new();
     public object? Data { get; set; }  // 완성 시 데이터 저장
     public bool IsEndOfWord { get; set; }
-    
+
     /// <summary>
     /// 단어를 Trie 에 삽입
     /// </summary>
@@ -26,14 +26,14 @@ public class TrieNode
         node.IsEndOfWord = true;
         node.Data = data;
     }
-    
+
     /// <summary>
     /// 접두사로 시작하는 모든 단어 검색
     /// </summary>
     public List<SearchResult> FindPrefix(string prefix)
     {
         var node = this;
-        
+
         // 접두사까지 이동
         foreach (var c in prefix.ToLower())
         {
@@ -41,13 +41,13 @@ public class TrieNode
                 return new List<SearchResult>();  // 없는 접두사
             node = node.Children[c];
         }
-        
+
         // 해당 노드에서 하위 모든 단어 수집
         var results = new List<SearchResult>();
         CollectAllWords(node, prefix.ToLower(), results);
         return results;
     }
-    
+
     /// <summary>
     /// 하위 모든 단어 수집 (재귀)
     /// </summary>
@@ -57,7 +57,7 @@ public class TrieNode
         {
             results.Add(new SearchResult(currentWord, node.Data));
         }
-        
+
         foreach (var kvp in node.Children)
         {
             CollectAllWords(kvp.Value, currentWord + kvp.Key, results);
@@ -80,7 +80,7 @@ public class SearchCompleter
 {
     private readonly TrieNode _artifactTrie = new();
     private readonly TrieNode _slabTrie = new();
-    
+
     /// <summary>
     /// 아티팩트 데이터로 인덱스 구축
     /// </summary>
@@ -91,7 +91,7 @@ public class SearchCompleter
             _artifactTrie.Insert(artifact.Name, artifact);
         }
     }
-    
+
     /// <summary>
     /// 석판 데이터로 인덱스 구축
     /// </summary>
@@ -102,7 +102,7 @@ public class SearchCompleter
             _slabTrie.Insert(slab.Name, slab);
         }
     }
-    
+
     /// <summary>
     /// 접두사로 시작하는 항목 검색
     /// </summary>
@@ -111,35 +111,35 @@ public class SearchCompleter
     /// <param name="includeSlabs">석판 포함 여부</param>
     /// <param name="maxResults">최대 결과 개수</param>
     public List<SearchResult> GetSuggestions(
-        string prefix, 
-        bool includeArtifacts = true, 
+        string prefix,
+        bool includeArtifacts = true,
         bool includeSlabs = true,
         int maxResults = 10)
     {
         if (string.IsNullOrEmpty(prefix))
             return new List<SearchResult>();
-        
+
         var results = new List<SearchResult>();
-        
+
         if (includeArtifacts)
             results.AddRange(_artifactTrie.FindPrefix(prefix));
-        
+
         if (includeSlabs)
             results.AddRange(_slabTrie.FindPrefix(prefix));
-        
+
         return results
             .OrderBy(r => r.DisplayText)
             .Take(maxResults)
             .ToList();
     }
-    
+
     /// <summary>
     /// 정확한 항목 검색 (대소문자 무시)
     /// </summary>
     public object? FindExact(string name, bool searchArtifacts = true, bool searchSlabs = true)
     {
         var lowerName = name.ToLower();
-        
+
         if (searchArtifacts)
         {
             var node = _artifactTrie;
@@ -152,7 +152,7 @@ public class SearchCompleter
             if (node.IsEndOfWord)
                 return node.Data;
         }
-        
+
         if (searchSlabs)
         {
             var node = _slabTrie;
@@ -165,7 +165,7 @@ public class SearchCompleter
             if (node.IsEndOfWord)
                 return node.Data;
         }
-        
+
         return null;
     }
 }

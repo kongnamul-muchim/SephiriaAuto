@@ -30,7 +30,7 @@ public record Artifact(
     /// 아티팩트가 고유한지 확인 (중복 장착 불가)
     /// </summary>
     public bool IsUniqueArtifact => IsUnique;
-    
+
     /// <summary>
     /// 제약 조건이 있는지 확인
     /// </summary>
@@ -50,7 +50,7 @@ public record Artifact(
     /// 차가운 자물쇠 아티펙트인지 확인
     /// </summary>
     public bool IsColdLock => Name == "차가운 자물쇠";
-    
+
     /// <summary>
     /// 제약 조건 문자열을 타입으로 파싱
     /// </summary>
@@ -58,27 +58,27 @@ public record Artifact(
     {
         if (string.IsNullOrEmpty(constraint))
             return ArtifactConstraintType.None;
-        
+
         // FALSE 또는 FALSE와 유사한 값은 제약 없음
         if (constraint.ToUpper() == "FALSE" || constraint.ToUpper() == "NONE")
             return ArtifactConstraintType.None;
-        
+
         // 위치 기반 제약
         if (constraint.Contains("가장 아래"))
             return ArtifactConstraintType.BottomRow;
-        
+
         if (constraint.Contains("최상단"))
             return ArtifactConstraintType.TopRow;
-        
+
         if (constraint.Contains("가장자리에"))
             return ArtifactConstraintType.OnEdge;
-        
+
         if (constraint.Contains("안쪽에"))
             return ArtifactConstraintType.NotOnEdge;
-        
+
         if (constraint.Contains("양쪽"))
             return ArtifactConstraintType.BothAdjacentEmpty;
-        
+
         return ArtifactConstraintType.None;
     }
 }

@@ -9,12 +9,12 @@ public class ObjectPool<T> where T : class, new()
 {
     private readonly ConcurrentBag<T> _objects = new();
     private readonly Func<T> _objectFactory;
-    
+
     public ObjectPool(Func<T>? objectFactory = null)
     {
         _objectFactory = objectFactory ?? (() => new T());
     }
-    
+
     /// <summary>
     /// 풀에서 객체 가져오기
     /// </summary>
@@ -22,10 +22,10 @@ public class ObjectPool<T> where T : class, new()
     {
         if (_objects.TryTake(out var obj))
             return obj;
-        
+
         return _objectFactory();
     }
-    
+
     /// <summary>
     /// 풀에 객체 반납
     /// </summary>
@@ -50,12 +50,12 @@ public class PoolablePool<T> where T : class, IPoolable, new()
 {
     private readonly ConcurrentBag<T> _objects = new();
     private readonly Func<T> _objectFactory;
-    
+
     public PoolablePool(Func<T>? objectFactory = null)
     {
         _objectFactory = objectFactory ?? (() => new T());
     }
-    
+
     public T Get()
     {
         if (_objects.TryTake(out var obj))
@@ -63,10 +63,10 @@ public class PoolablePool<T> where T : class, IPoolable, new()
             obj.Reset();
             return obj;
         }
-        
+
         return _objectFactory();
     }
-    
+
     public void Return(T obj)
     {
         obj.Reset();

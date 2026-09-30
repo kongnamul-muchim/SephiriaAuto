@@ -8,10 +8,10 @@ namespace SephiriaOptimizer.Algorithms;
 /// </summary>
 public class GeneticAlgorithmOptimizer : GeneticAlgorithmOptimizerBase
 {
-    public GeneticAlgorithmOptimizer(IScoreCalculator scoreCalculator) 
+    public GeneticAlgorithmOptimizer(IScoreCalculator scoreCalculator)
         : base(scoreCalculator)
     {
     }
-    
+
     // 기본 파라미터 사용
 }

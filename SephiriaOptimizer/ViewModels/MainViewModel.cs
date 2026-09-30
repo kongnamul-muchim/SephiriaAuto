@@ -17,53 +17,53 @@ public partial class MainViewModel : ObservableObject
     private readonly IOptimizerService _optimizerService;
     private readonly IScoreCalculator _scoreCalculator;
     private readonly SearchViewModel _searchViewModel;
-    
+
     [ObservableProperty]
     private InventoryState _currentInventory;
-    
+
     [ObservableProperty]
     private double _currentScore;
-    
+
     [ObservableProperty]
     private string _statusMessage = "준비됨";
-    
+
     [ObservableProperty]
     private bool _isOptimizing;
-    
+
     [ObservableProperty]
     private string _optimizationResult = "";
-    
+
     [ObservableProperty]
     private int _extraSlots;
-    
+
     /// <summary>
     /// 아이템 개수 텍스트 (UI 바인딩용)
     /// </summary>
     public string ItemCountText => $"총 아이템: {ItemPool.Count} 개 (석판: {ItemPool.Count(e => e.Item.Type == ItemType.Slab)} 개)";
-    
+
     /// <summary>
     /// 슬롯 수 텍스트 (UI 바인딩용)
     /// </summary>
     public string SlotCountText => $"{InventoryConstants.DefaultSlots + ExtraSlots} 칸";
-    
+
     /// <summary>
     /// 인벤토리 슬롯 목록 (UI 바인딩용)
     /// </summary>
     public ObservableCollection<InventorySlotViewModel> InventorySlots { get; } = new();
-    
+
     /// <summary>
     /// 아이템 풀 (검색으로 추가된 아이템들, 아직 인벤토리에 배치되지 않음)
     /// </summary>
     public ObservableCollection<ItemPoolEntry> ItemPool { get; } = new();
-    
+
     /// <summary>
     /// 다음 아이템 고유 ID
     /// </summary>
     private int _nextItemId = 1;
-    
+
     public SearchViewModel SearchViewModel => _searchViewModel;
-    
-    
+
+
     private void Log(string message) => Logger.Info(message);
 
     /// <summary>
@@ -148,12 +148,12 @@ public partial class MainViewModel : ObservableObject
         _searchViewModel = searchViewModel;
         _currentInventory = new InventoryState(6, 4);
         Log($"ViewModel 생성됨");
-        
+
         // 생성자에서 바로 초기화 (UI 렌더링 전에)
         InitializeSlots(24);
         Log($"InitializeSlots(24) 호출 완료 - 현재 슬롯 수: {InventorySlots.Count}");
     }
-    
+
     /// <summary>
     /// 초기화
     /// </summary>
@@ -161,11 +161,11 @@ public partial class MainViewModel : ObservableObject
     {
         await _searchViewModel.LoadDataAsync();
         StatusMessage = "데이터 로드 완료";
-        
+
         // 디버그 출력
         System.Diagnostics.Debug.WriteLine($"InitializeAsync 완료 - InventorySlots: {InventorySlots.Count}개");
     }
-    
+
     /// <summary>
     /// 인벤토리 슬롯 초기화 (기존 슬롯 재사용)
     /// </summary>
@@ -174,7 +174,7 @@ public partial class MainViewModel : ObservableObject
         // 6열 기준으로 그리드 칸수 계산
         int rows = (count + InventoryConstants.DefaultCols - 1) / InventoryConstants.DefaultCols;  // 올림 나눗셈
         int gridSlots = InventoryConstants.DefaultCols * rows;  // 실제 그리드 칸수
-        
+
         // 기존 슬롯 재사용 - Clear/Add 대신 내용만 초기화
         if (InventorySlots.Count == gridSlots)
         {
@@ -199,7 +199,7 @@ public partial class MainViewModel : ObservableObject
             {
                 InventorySlots.Add(new InventorySlotViewModel());
             }
-            
+
             // 활성화 상태 설정
             for (int i = 0; i < gridSlots; i++)
             {
@@ -207,7 +207,7 @@ public partial class MainViewModel : ObservableObject
             }
         }
     }
-    
+
     /// <summary>
     /// 인벤토리 슬롯 크기 조정 (효율적인 방식)
     /// </summary>
@@ -216,7 +216,7 @@ public partial class MainViewModel : ObservableObject
         // 항상 6열 기준으로 행 계산
         int rows = (totalSlots + InventoryConstants.DefaultCols - 1) / InventoryConstants.DefaultCols;  // 올림 나눗셈
         int gridSlots = InventoryConstants.DefaultCols * rows;  // 실제 그리드 칸수 (예: 25 → 30)
-        
+
         if (InventorySlots.Count == gridSlots)
         {
             // 크기가 같으면 활성화 상태만 업데이트
@@ -226,7 +226,7 @@ public partial class MainViewModel : ObservableObject
             }
             return;
         }
-        
+
         // 초과 슬롯 제거
         if (InventorySlots.Count > gridSlots)
         {
@@ -243,14 +243,14 @@ public partial class MainViewModel : ObservableObject
                 InventorySlots.Add(new InventorySlotViewModel());
             }
         }
-        
+
         // 활성화 상태 설정
         for (int i = 0; i < gridSlots; i++)
         {
             InventorySlots[i].IsEnabled = i < totalSlots;
         }
     }
-    
+
     partial void OnExtraSlotsChanged(int value)
     {
         // 슬롯 크기 조정
@@ -258,7 +258,7 @@ public partial class MainViewModel : ObservableObject
         ResizeSlots(totalSlots);
         OnPropertyChanged(nameof(SlotCountText));  // 슬롯 수 텍스트 업데이트
     }
-    
+
     /// <summary>
     /// 아이템 추가 (아이템 풀에 추가)
     /// </summary>
@@ -266,7 +266,7 @@ public partial class MainViewModel : ObservableObject
     {
         AddItemToPool(item, false, null);
     }
-    
+
     /// <summary>
     /// 아이템 추가 (아이템 풀에 추가)
     /// </summary>
@@ -280,12 +280,12 @@ public partial class MainViewModel : ObservableObject
             IsPriority: isPriority,
             Combo: combo
         );
-        
+
         ItemPool.Add(entry);
         OnPropertyChanged(nameof(ItemCountText));
         StatusMessage = $"아이템 추가됨: {entry.DisplayName}";
     }
-    
+
     /// <summary>
     /// 아티펙트 레벨 올리기
     /// </summary>
@@ -294,22 +294,22 @@ public partial class MainViewModel : ObservableObject
         var entry = ItemPool.FirstOrDefault(e => e.ItemId == itemId);
         if (entry == null) return;
         if (entry.Item.Type != ItemType.Artifact) return;
-        
+
         // 최대 레벨 확인
         if (entry.Item.DataId >= 0 && entry.Item.DataId < _searchViewModel.Artifacts.Count)
         {
             var artifact = _searchViewModel.Artifacts[entry.Item.DataId];
             if (entry.Item.BaseLevel >= artifact.MaxLevel) return;
         }
-        
+
         // 레벨 증가
         var newItem = entry.Item with { BaseLevel = entry.Item.BaseLevel + 1 };
         var newEntry = entry with { Item = newItem, DisplayName = GetItemDisplayName(newItem) };
-        
+
         int index = ItemPool.IndexOf(entry);
         ItemPool[index] = newEntry;
     }
-    
+
     /// <summary>
     /// 아티펙트 레벨 내리기
     /// </summary>
@@ -319,15 +319,15 @@ public partial class MainViewModel : ObservableObject
         if (entry == null) return;
         if (entry.Item.Type != ItemType.Artifact) return;
         if (entry.Item.BaseLevel <= 0) return;
-        
+
         // 레벨 감소
         var newItem = entry.Item with { BaseLevel = entry.Item.BaseLevel - 1 };
         var newEntry = entry with { Item = newItem, DisplayName = GetItemDisplayName(newItem) };
-        
+
         int index = ItemPool.IndexOf(entry);
         ItemPool[index] = newEntry;
     }
-    
+
     /// <summary>
     /// 우선 강화 토글
     /// </summary>
@@ -336,15 +336,15 @@ public partial class MainViewModel : ObservableObject
         var entry = ItemPool.FirstOrDefault(e => e.ItemId == itemId);
         if (entry == null) return;
         if (entry.Item.Type != ItemType.Artifact) return;
-        
+
         var newEntry = entry with { IsPriority = !entry.IsPriority };
-        
+
         int index = ItemPool.IndexOf(entry);
         ItemPool[index] = newEntry;
-        
+
         StatusMessage = newEntry.IsPriority ? $"우선 강화 활성화: {entry.DisplayName}" : $"우선 강화 해제: {entry.DisplayName}";
     }
-    
+
     /// <summary>
     /// 콤보 설정 (하얀 종이, 캘세더니 열쇠용)
     /// </summary>
@@ -352,15 +352,15 @@ public partial class MainViewModel : ObservableObject
     {
         var entry = ItemPool.FirstOrDefault(e => e.ItemId == itemId);
         if (entry == null) return;
-        
+
         // 콤보가 설정된 경우 InventoryItem의 UserCombo도 업데이트
         var newItem = entry.Item with { UserCombo = combo };
         var newEntry = entry with { Item = newItem, Combo = combo };
-        
+
         int index = ItemPool.IndexOf(entry);
         ItemPool[index] = newEntry;
     }
-    
+
     /// <summary>
     /// 아이템 풀에서 제거
     /// </summary>
@@ -373,7 +373,7 @@ public partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(ItemCountText));
         }
     }
-    
+
     /// <summary>
     /// 아이템 표시 이름 가져오기
     /// </summary>
@@ -391,7 +391,7 @@ public partial class MainViewModel : ObservableObject
         }
         return "알 수 없음";
     }
-    
+
     /// <summary>
     /// 아이템 추가 (레거시 - 인벤토리에 직접 추가)
     /// </summary>
@@ -401,7 +401,7 @@ public partial class MainViewModel : ObservableObject
         if (emptySlot >= 0)
         {
             CurrentInventory.SetItem(emptySlot, item);
-            
+
             // InventorySlots 도 업데이트
             if (emptySlot < InventorySlots.Count)
             {
@@ -427,11 +427,11 @@ public partial class MainViewModel : ObservableObject
                     }
                 }
             }
-            
+
             UpdateCurrentScore();
         }
     }
-    
+
     /// <summary>
     /// 현재 점수 계산
     /// </summary>
@@ -442,7 +442,7 @@ public partial class MainViewModel : ObservableObject
         CurrentScore = _scoreCalculator.Calculate(CurrentInventory, _searchViewModel.Artifacts, _searchViewModel.Slabs);
         OnPropertyChanged(nameof(ItemCountText));  // 아이템 개수 업데이트
     }
-    
+
     /// <summary>
     /// 석판 회전 값을 화살표로 변환
     /// </summary>
@@ -467,7 +467,7 @@ public partial class MainViewModel : ObservableObject
         int userSlots = InventoryConstants.DefaultSlots + ExtraSlots;
         int rows = (state.Slots.Length + InventoryConstants.DefaultCols - 1) / InventoryConstants.DefaultCols;  // state 기준으로 행 계산
         int gridSlots = InventoryConstants.DefaultCols * rows;
-        
+
         // 그리드 크기 조정
         if (InventorySlots.Count != gridSlots)
         {
@@ -480,15 +480,15 @@ public partial class MainViewModel : ObservableObject
                 InventorySlots.Add(new InventorySlotViewModel());
             }
         }
-        
+
         // 석판 효과를 반영한 ModifiedLevel 계산
         var modifiedLevels = CalculateModifiedLevels(state);
-        
+
         // 각 슬롯 업데이트
         for (int i = 0; i < gridSlots; i++)
         {
             var slotVm = InventorySlots[i];
-            
+
             // 사용자 설정 칸수를 초과하면 비활성화
             if (i >= userSlots)
             {
@@ -499,13 +499,13 @@ public partial class MainViewModel : ObservableObject
                 slotVm.IsEnabled = false;
                 continue;
             }
-            
+
             slotVm.IsEnabled = true;
-            
+
             if (i < state.Slots.Length)
             {
                 var item = state.Slots[i];
-                
+
                 if (item != null && item.Type != ItemType.None)
                 {
                     if (item.Type == ItemType.Artifact)
@@ -514,7 +514,7 @@ public partial class MainViewModel : ObservableObject
                         {
                             var artifact = _searchViewModel.Artifacts[item.DataId];
                             slotVm.Name = artifact.Name;
-                            
+
                             // 석판 효과 반영한 레벨 표시
                             int modifiedLevel = modifiedLevels.GetValueOrDefault(i, item.BaseLevel);
                             if (modifiedLevel != item.BaseLevel)
@@ -559,14 +559,14 @@ public partial class MainViewModel : ObservableObject
             }
         }
     }
-    
+
     /// <summary>
     /// 석판 효과를 반영한 각 슬롯의 ModifiedLevel 계산
     /// </summary>
     private Dictionary<int, int> CalculateModifiedLevels(InventoryState state)
     {
         var result = new Dictionary<int, int>();
-        
+
         // 초기화: 모든 아티팩트 슬롯의 레벨을 BaseLevel로 설정
         foreach (var index in state.GetArtifactSlotIndices())
         {
@@ -576,48 +576,48 @@ public partial class MainViewModel : ObservableObject
                 result[index] = item.BaseLevel;
             }
         }
-        
+
         // 석판 효과 적용
         foreach (var slotIdx in state.SlabSlotIndices)
         {
             var slabInventoryItem = state.Slots[slotIdx];
             if (slabInventoryItem == null) continue;
-            
+
             if (slabInventoryItem.DataId < 0 || slabInventoryItem.DataId >= _searchViewModel.Slabs.Count)
                 continue;
-            
+
             var slabData = _searchViewModel.Slabs[slabInventoryItem.DataId];
-            
+
             // 활성화 조건 확인
             if (!state.CheckSlabActivation(slotIdx, slabData))
                 continue;
-            
+
             // 석판 효과 적용
             foreach (var effect in slabData.EffectMap)
             {
                 if (effect.IsIgnore) continue;
-                
+
                 int rotation = state.Slots[slotIdx]?.Rotation ?? 0;
                 var targetIndices = SlotMath.GetTargetSlotIndices(slotIdx, effect, state.Width, state.Height, rotation);
                 foreach (var targetIndex in targetIndices)
                 {
                     if (!result.ContainsKey(targetIndex)) continue;
-                    
+
                     var artifact = _searchViewModel.Artifacts[result[targetIndex]];
                     // DataId가 아니라 슬롯의 아이템 DataId를 써야 함
                     var targetItem = state.Slots[targetIndex];
                     if (targetItem == null || targetItem.Type != ItemType.Artifact) continue;
-                    
+
                     var targetArtifact = _searchViewModel.Artifacts[targetItem.DataId];
                     int newLevel = Math.Clamp(result[targetIndex] + effect.Modifier, 0, targetArtifact.MaxLevel);
                     result[targetIndex] = newLevel;
                 }
             }
         }
-        
+
         return result;
     }
-    
+
 }
 
 /// <summary>
@@ -627,19 +627,19 @@ public partial class InventorySlotViewModel : ObservableObject
 {
     [ObservableProperty]
     private string _name = "";
-    
+
     [ObservableProperty]
     private string _levelText = "";
-    
+
     /// <summary>
     /// 석판 회전 방향 표시 (↑ → ↓ ←)
     /// </summary>
     [ObservableProperty]
     private string _rotationIndicator = "";
-    
+
     [ObservableProperty]
     private string _background = "#FFFFFF";
-    
+
     /// <summary>
     /// 슬롯 활성화 여부 (초과 슬롯은 비활성화)
     /// </summary>

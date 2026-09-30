@@ -15,12 +15,12 @@ public class ParallelGeneticAlgorithmOptimizer : GeneticAlgorithmOptimizerBase
     protected override double CrossoverRate => 0.75;
     protected override int MaxGenerations => 150;
     protected override int StallGenerationLimit => 30;
-    
-    public ParallelGeneticAlgorithmOptimizer(IScoreCalculator scoreCalculator) 
+
+    public ParallelGeneticAlgorithmOptimizer(IScoreCalculator scoreCalculator)
         : base(scoreCalculator)
     {
     }
-    
+
     /// <summary>
     /// 병렬 적합도 평가 + 캐싱
     /// </summary>
@@ -35,16 +35,16 @@ public class ParallelGeneticAlgorithmOptimizer : GeneticAlgorithmOptimizerBase
     {
         var fitnesses = new double[population.Count];
         int localCount = 0;
-        
+
         // 세대 전환마다 캐시 초기화
         CachedCalculator.ResetCache();
-        
+
         var options = new ParallelOptions
         {
             MaxDegreeOfParallelism = Environment.ProcessorCount,
             CancellationToken = cancellationToken
         };
-        
+
         Parallel.For(0, population.Count, options, i =>
         {
             if (!population[i].IsValid(artifacts))
@@ -55,14 +55,14 @@ public class ParallelGeneticAlgorithmOptimizer : GeneticAlgorithmOptimizerBase
             {
                 fitnesses[i] = CachedCalculator.Calculate(population[i], artifacts, slabs);
             }
-            
+
             Interlocked.Increment(ref localCount);
         });
-        
+
         evaluatedCount += localCount;
         return Task.FromResult(fitnesses);
     }
-    
+
     /// <summary>
     /// 병렬 다음 세대 생성
     /// </summary>
@@ -78,22 +78,22 @@ public class ParallelGeneticAlgorithmOptimizer : GeneticAlgorithmOptimizerBase
         return await Task.Run(() =>
         {
             var nextGen = new List<InventoryState>();
-            
+
             // 엘리트 보존
             var eliteIndices = GetEliteIndices(fitnesses, EliteCount);
             foreach (var idx in eliteIndices)
             {
                 nextGen.Add(population[idx].Clone());
             }
-            
+
             // 교차 및 변이
             while (nextGen.Count < PopulationSize)
             {
                 var parent1 = TournamentSelect(population, fitnesses);
                 var parent2 = TournamentSelect(population, fitnesses);
-                
+
                 InventoryState child;
-                
+
                 if (Random.NextDouble() < CrossoverRate)
                 {
                     child = Crossover(parent1, parent2, artifacts, slabs);
@@ -102,15 +102,15 @@ public class ParallelGeneticAlgorithmOptimizer : GeneticAlgorithmOptimizerBase
                 {
                     child = Random.Next(2) == 0 ? parent1.Clone() : parent2.Clone();
                 }
-                
+
                 if (Random.NextDouble() < MutationRate)
                 {
                     Mutate(child, artifacts, slabs);
                 }
-                
+
                 nextGen.Add(child);
             }
-            
+
             return nextGen;
         }, cancellationToken);
     }

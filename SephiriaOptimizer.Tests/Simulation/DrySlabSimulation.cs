@@ -34,7 +34,7 @@ public class DrySlabSimulation
         Console.WriteLine("\n============================================");
         Console.WriteLine("테스트 1: BaseLevel=0 (검색 기본 추가)");
         Console.WriteLine("============================================");
-        
+
         var inventory = new InventoryState(6, 4);
         inventory.SetItem(0, new InventoryItem(ItemType.Artifact, contractId, 0, 0));
         inventory.SetItem(1, new InventoryItem(ItemType.Artifact, hornId, 0, 0));
@@ -52,15 +52,15 @@ public class DrySlabSimulation
 
         Console.WriteLine($"\n점수: {result.BestScore:F2} | 시간: {sw.Elapsed.TotalSeconds:F1}초 | {result.Generations}세대");
         PrintGrid(result.BestState, artifacts, slabs);
-        
+
         var breakdown = calculator.CalculateWithBreakdown(result.BestState, artifacts, slabs);
         PrintBreakdown(breakdown, result.BestState, artifacts);
 
-        // Test 2: BaseLevel up  
+        // Test 2: BaseLevel up
         Console.WriteLine("\n============================================");
         Console.WriteLine("테스트 2: BaseLevel up (간이계약서=4, 알폰소의뿔=7)");
         Console.WriteLine("============================================");
-        
+
         var inventory2 = new InventoryState(6, 4);
         inventory2.SetItem(0, new InventoryItem(ItemType.Artifact, contractId, 4, 0));
         inventory2.SetItem(1, new InventoryItem(ItemType.Artifact, hornId, 7, 0));
@@ -75,7 +75,7 @@ public class DrySlabSimulation
 
         Console.WriteLine($"\n점수: {result2.BestScore:F2} | 시간: {sw.Elapsed.TotalSeconds:F1}초 | {result2.Generations}세대");
         PrintGrid(result2.BestState, artifacts, slabs);
-        
+
         var breakdown2 = calculator.CalculateWithBreakdown(result2.BestState, artifacts, slabs);
         PrintBreakdown(breakdown2, result2.BestState, artifacts);
 
@@ -83,7 +83,7 @@ public class DrySlabSimulation
         Console.WriteLine("\n============================================");
         Console.WriteLine("테스트 3: 5회 반복 실행 (배치 일관성 확인)");
         Console.WriteLine("============================================");
-        
+
         for (int run = 0; run < 5; run++)
         {
             var inv3 = new InventoryState(6, 4);
@@ -104,7 +104,7 @@ public class DrySlabSimulation
     {
         int cols = state.Width;
         int rows = state.Height;
-        
+
         for (int r = 0; r < rows; r++)
         {
             Console.Write($"  ");
@@ -133,7 +133,7 @@ public class DrySlabSimulation
     static void PrintBreakdown(ScoreBreakdown breakdown, InventoryState state, List<Artifact> artifacts)
     {
         Console.WriteLine($"\n  기본={breakdown.ArtifactBaseScore:F2}, 보너스={breakdown.SlabBonusScore:F2}, 페널티={breakdown.ConstraintPenalty:F2}, 총점={breakdown.TotalScore:F2}");
-        
+
         foreach (var kv in breakdown.SlotDetails.OrderBy(k => k.Key))
         {
             var d = kv.Value;

@@ -429,7 +429,7 @@ public class SimulationTests
         }
     }
 
-    // ============ 헬퍼 메서드 ============
+    // 헬퍼 메서드
 
     private InventoryState CreateDiverseInventory()
     {

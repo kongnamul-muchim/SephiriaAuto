@@ -6,7 +6,7 @@ namespace SephiriaOptimizer.Services;
 /// <summary>
 /// 점수 계산 결과를 캐싱하는 데코레이터
 /// 동일한 인벤토리 상태에 대한 중복 계산을 방지하여 성능 향상
-/// 
+///
 /// 캐시 전략:
 /// - 각 EvaluatePopulationAsync 호출마다 새 캐시 인스턴스 사용 (intra-generation)
 /// - ConcurrentDictionary로 병렬 환경에서도 안전
@@ -27,7 +27,7 @@ public class CachedScoreCalculator : IScoreCalculator
     public double Calculate(InventoryState inventory, IReadOnlyList<Artifact> artifacts, IReadOnlyList<Slab> slabs)
     {
         var hash = ComputeStateHash(inventory);
-        
+
         if (_cache.TryGetValue(hash, out var cached))
         {
             Interlocked.Increment(ref _hitCount);

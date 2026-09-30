@@ -16,7 +16,7 @@ public class SlabTests
             new SlabEffect(-1, 0, 1, false),
             new SlabEffect(1, 0, 1, false)
         };
-        
+
         // Act
         var slab = new Slab(
             Id: "Dry",
@@ -25,7 +25,7 @@ public class SlabTests
             Rotatable: false,
             ActivationConditions: new List<ActivationCondition>()
         );
-        
+
         // Assert
         Assert.Equal("Dry", slab.Id);
         Assert.Equal("건조", slab.Name);
@@ -33,7 +33,7 @@ public class SlabTests
         Assert.False(slab.Rotatable);
         Assert.False(slab.HasActivationCondition);
     }
-    
+
     [Fact]
     public void Create_Slab_WithActivationCondition()
     {
@@ -42,7 +42,7 @@ public class SlabTests
         {
             new ActivationCondition(ActivationConditionType.BottomRow, "[위치] 최하단")
         };
-        
+
         // Act
         var slab = new Slab(
             Id: "Favor",
@@ -51,13 +51,13 @@ public class SlabTests
             Rotatable: false,
             ActivationConditions: conditions
         );
-        
+
         // Assert
         Assert.True(slab.HasActivationCondition);
         Assert.Single(slab.ActivationConditions);
         Assert.Equal(ActivationConditionType.BottomRow, slab.ActivationConditions[0].Type);
     }
-    
+
     [Fact]
     public void Create_Rotatable_Slab()
     {
@@ -69,7 +69,7 @@ public class SlabTests
             Rotatable: true,
             ActivationConditions: new List<ActivationCondition>()
         );
-        
+
         // Assert
         Assert.True(slab.Rotatable);
     }

@@ -22,17 +22,17 @@ public static class DependencyInjection
         services.AddSingleton<IDataLoader, CsvDataLoader>();
         services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<SearchCompleter>();
-        
+
         // ── Optimizer (Scoped: 요청마다 새 인스턴스, 상태 없음) ──
         services.AddScoped<IOptimizerService, OptimizerService>();
-        
+
         // ── ViewModels ──
         services.AddSingleton<MainViewModel>();     // Singleton: MainWindow가 종료될 때까지 유지
         services.AddTransient<SearchViewModel>();   // Transient: 필요할 때마다 새로 생성
-        
+
         // ── Views ──
         services.AddSingleton<MainWindow>();        // Singleton: WPF 창은 하나만
-        
+
         return services;
     }
 }

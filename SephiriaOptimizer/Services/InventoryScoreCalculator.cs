@@ -12,7 +12,7 @@ public interface IScoreCalculator
     /// 인벤토리의 총점수를 계산합니다
     /// </summary>
     double Calculate(InventoryState inventory, IReadOnlyList<Artifact> artifacts, IReadOnlyList<Slab> slabs);
-    
+
     /// <summary>
     /// 각 슬롯별 상세 점수를 계산합니다
     /// </summary>
@@ -53,54 +53,54 @@ public class InventoryScoreCalculator : IScoreCalculator
     /// 아티팩트 레벨당 기본 점수 (게임 밸런스에 따라 조정 필요)
     /// </summary>
     private const double BaseScorePerLevel = 1.0;
-    
+
     public double Calculate(InventoryState inventory, IReadOnlyList<Artifact> artifacts, IReadOnlyList<Slab> slabs)
     {
         var breakdown = CalculateWithBreakdown(inventory, artifacts, slabs);
         return breakdown.TotalScore;
     }
-    
+
     public ScoreBreakdown CalculateWithBreakdown(InventoryState inventory, IReadOnlyList<Artifact> artifacts, IReadOnlyList<Slab> slabs)
     {
         double artifactBaseScore = 0;
         double slabBonusScore = 0;
         double constraintPenalty = 0;
         var slotDetails = new Dictionary<int, SlotScoreDetail>();
-        
+
         // 1. 아티팩트 기본 점수 계산
         foreach (var index in inventory.GetArtifactSlotIndices())
         {
             var item = inventory.Slots[index];
             if (item == null) continue;
-            
+
             var artifact = artifacts[item.DataId];
-            
+
             // 제약 조건 체크
             bool constraintSatisfied = true;
             bool canIgnore = false;
-            
+
             if (artifact.HasConstraint)
             {
                 // IGNORE 효과로 제약 무시 가능한지 확인
                 canIgnore = inventory.CanIgnoreConstraint(index, artifact, slabs);
-                
+
                 if (!canIgnore)
                 {
                     constraintSatisfied = inventory.CheckArtifactConstraint(index, artifact);
                 }
             }
-            
+
             double baseScore = GetArtifactEffect(artifact, item.BaseLevel);
-            
+
             // 제약 조건 미충족 시 페널티 (점수의 50% 감점)
             if (!constraintSatisfied)
             {
                 constraintPenalty += baseScore * 0.5;
                 baseScore *= 0.5; // 점수 50% 감점
             }
-            
+
             artifactBaseScore += baseScore;
-            
+
             slotDetails[index] = new SlotScoreDetail(
                 SlotIndex: index,
                 ArtifactId: item.DataId,
@@ -112,38 +112,38 @@ public class InventoryScoreCalculator : IScoreCalculator
                 CanIgnoreConstraint: canIgnore
             );
         }
-        
+
         // 2. 석판 효과 적용
         foreach (var slotIdx in inventory.SlabSlotIndices)
         {
             var slabInventoryItem = inventory.Slots[slotIdx];
             if (slabInventoryItem == null) continue;
-            
+
             var slabData = slabs[slabInventoryItem.DataId];
-            
+
             // 활성화 조건 확인
             if (!inventory.CheckSlabActivation(slotIdx, slabData))
                 continue;  // 활성화되지 않은 석판은 효과 없음
-            
+
             // 석판 효과 적용
             foreach (var effect in slabData.EffectMap)
             {
                 int rotation = inventory.Slots[slotIdx]?.Rotation ?? 0;
                 var targetIndices = SlotMath.GetTargetSlotIndices(slotIdx, effect, inventory.Width, inventory.Height, rotation);
-                
+
                 foreach (var targetIndex in targetIndices)
                 {
                     if (!slotDetails.ContainsKey(targetIndex))
                         continue;  // 아티팩트가 없는 슬롯은 무시
-                    
+
                     var detail = slotDetails[targetIndex];
-                    
-                    // ★ 비활성화된 아티팩트(ModifiedLevel < 0)는 더 이상 효과를 받지 않음
+
+                    //  비활성화된 아티팩트(ModifiedLevel < 0)는 더 이상 효과를 받지 않음
                     if (detail.ModifiedLevel < 0)
                         continue;
-                    
+
                     var artifact = artifacts[detail.ArtifactId];
-                    
+
                     // 레벨 보정 계산 (IGNORE 효과 처리)
                     if (effect.IsIgnore)
                     {
@@ -151,20 +151,20 @@ public class InventoryScoreCalculator : IScoreCalculator
                         // IGNORE 효과 자체는 점수에 영향 없음
                         continue;
                     }
-                    
-                    // ★ 비활성화 로직: 새 레벨이 0 미만이면 ModifiedLevel을 음수로 설정하여 비활성화 상태로 표시
+
+                    //  비활성화 로직: 새 레벨이 0 미만이면 ModifiedLevel을 음수로 설정하여 비활성화 상태로 표시
                     int newLevel = detail.ModifiedLevel + effect.Modifier;
-                    
-                    // ★ 실제 표시용 레벨 (0 미만은 0으로 클램프, MaxLevel도 적용)
+
+                    //  실제 표시용 레벨 (0 미만은 0으로 클램프, MaxLevel도 적용)
                     int displayLevel = Math.Clamp(newLevel, 0, artifact.MaxLevel);
-                    
-                    // ★ newLevel과 displayLevel이 다르면 비활성화 발생 (음수) 또는 MaxLevel 초과
+
+                    //  newLevel과 displayLevel이 다르면 비활성화 발생 (음수) 또는 MaxLevel 초과
                     if (newLevel < 0 || newLevel > artifact.MaxLevel || displayLevel != detail.ModifiedLevel)
                     {
                         double bonus;
                         if (newLevel < 0)
                         {
-                            // ★ 비활성화: 기존 점수 전액 삭감 (ModifiedLevel 음수로 설정)
+                            //  비활성화: 기존 점수 전액 삭감 (ModifiedLevel 음수로 설정)
                             bonus = -GetArtifactEffect(artifact, detail.ModifiedLevel);
                         }
                         else
@@ -172,12 +172,12 @@ public class InventoryScoreCalculator : IScoreCalculator
                             // 일반 레벨 변동
                             bonus = GetArtifactEffect(artifact, displayLevel) - GetArtifactEffect(artifact, detail.ModifiedLevel);
                         }
-                        
+
                         slabBonusScore += bonus;
-                        
-                        // ★ newLevel이 음수면 그대로 저장 (비활성화 마커), 아니면 displayLevel 저장
+
+                        //  newLevel이 음수면 그대로 저장 (비활성화 마커), 아니면 displayLevel 저장
                         int finalLevel = newLevel < 0 ? newLevel : displayLevel;
-                        
+
                         slotDetails[targetIndex] = detail with
                         {
                             ModifiedLevel = finalLevel,
@@ -187,8 +187,8 @@ public class InventoryScoreCalculator : IScoreCalculator
                 }
             }
         }
-        
-        // ★ 최종 점수 계산: 비활성화된(ModifiedLevel < 0) 아티팩트는 점수 0, 제약 페널티도 없음
+
+        //  최종 점수 계산: 비활성화된(ModifiedLevel < 0) 아티팩트는 점수 0, 제약 페널티도 없음
         double totalScore = 0;
         foreach (var detail in slotDetails.Values)
         {
@@ -196,8 +196,8 @@ public class InventoryScoreCalculator : IScoreCalculator
                 totalScore += detail.BaseScore + detail.SlabBonus;
             // ModifiedLevel < 0: 비활성화 - 점수 0, 제약 페널티도 없음
         }
-        totalScore -= constraintPenalty;  // ★ 비활성화되지 않은 아티팩트의 제약 페널티만 적용
-        
+        totalScore -= constraintPenalty;  //  비활성화되지 않은 아티팩트의 제약 페널티만 적용
+
         return new ScoreBreakdown(
             TotalScore: totalScore,
             ArtifactBaseScore: artifactBaseScore,
@@ -206,7 +206,7 @@ public class InventoryScoreCalculator : IScoreCalculator
             SlotDetails: slotDetails
         );
     }
-    
+
     /// <summary>
     /// 아티팩트 효과 계산 (레벨 기반)
     /// </summary>
@@ -216,5 +216,5 @@ public class InventoryScoreCalculator : IScoreCalculator
         // 추후 아티팩트별 고유 효과로 확장 가능
         return level * BaseScorePerLevel;
     }
-    
+
 }
